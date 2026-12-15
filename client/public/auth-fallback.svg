@@ -1,0 +1,35 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 1200" fill="none">
+  <defs>
+    <radialGradient id="sphereBlue" cx="35%" cy="30%" r="70%">
+      <stop offset="0%" stop-color="#93B4FF"/>
+      <stop offset="55%" stop-color="#5B82F6"/>
+      <stop offset="100%" stop-color="#3B5BDB"/>
+    </radialGradient>
+    <radialGradient id="sphereViolet" cx="35%" cy="28%" r="70%">
+      <stop offset="0%" stop-color="#C4B5FD"/>
+      <stop offset="55%" stop-color="#8B5CF6"/>
+      <stop offset="100%" stop-color="#6D28D9"/>
+    </radialGradient>
+    <radialGradient id="sphereAmber" cx="32%" cy="28%" r="72%">
+      <stop offset="0%" stop-color="#FDE68A"/>
+      <stop offset="55%" stop-color="#FBBF24"/>
+      <stop offset="100%" stop-color="#D97706"/>
+    </radialGradient>
+    <radialGradient id="glassBubble" cx="30%" cy="28%" r="70%">
+      <stop offset="0%" stop-color="#FFFFFF" stop-opacity="0.88"/>
+      <stop offset="65%" stop-color="#FFFFFF" stop-opacity="0.22"/>
+      <stop offset="100%" stop-color="#D4D4D8" stop-opacity="0.45"/>
+    </radialGradient>
+  </defs>
+  <rect width="960" height="1200" fill="#EAEAE8"/>
+  <circle cx="240" cy="290" r="245" fill="url(#sphereAmber)"/>
+  <circle cx="685" cy="400" r="235" fill="url(#sphereBlue)"/>
+  <circle cx="645" cy="910" r="220" fill="url(#sphereViolet)" opacity="0.92"/>
+  <circle cx="465" cy="605" r="215" fill="url(#sphereViolet)"/>
+  <circle cx="430" cy="575" r="145" fill="#A78BFA" opacity="0.35"/>
+  <circle cx="215" cy="855" r="118" fill="url(#sphereBlue)" opacity="0.9"/>
+  <circle cx="310" cy="1030" r="88" fill="url(#sphereAmber)"/>
+  <circle cx="575" cy="215" r="95" fill="url(#glassBubble)" stroke="#FFFFFF" stroke-opacity="0.65" stroke-width="2"/>
+  <circle cx="655" cy="735" r="120" fill="url(#glassBubble)" stroke="#FFFFFF" stroke-opacity="0.65" stroke-width="2"/>
+  <circle cx="210" cy="590" r="68" fill="url(#glassBubble)" stroke="#FFFFFF" stroke-opacity="0.6" stroke-width="1.5"/>
+</svg>

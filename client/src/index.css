@@ -1,0 +1,182 @@
+@import "tailwindcss";
+
+@layer base {
+  html,
+  body {
+    font-family:
+      "Inter",
+      -apple-system,
+      BlinkMacSystemFont,
+      "Segoe UI",
+      Roboto,
+      sans-serif;
+    color: #1d1d22;
+    background-color: #f5f5f7;
+  }
+}
+
+/* Layer 1: Base application shell */
+.app-shell {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  width: 100%;
+  height: 100dvh;
+  overflow: hidden;
+  background: #f5f5f7;
+}
+
+@media (min-width: 768px) {
+  .app-shell {
+    grid-template-columns: 76px minmax(0, 1fr);
+  }
+}
+
+.navigation-rail {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  height: 100%;
+  background: transparent;
+}
+
+/* Layer 2: Connected main application surface */
+.main-surface {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  min-width: 0;
+  min-height: 0;
+  height: 100%;
+  background: #ffffff;
+  overflow: hidden;
+  position: relative;
+}
+
+@media (min-width: 768px) {
+  .main-surface {
+    grid-template-columns: clamp(340px, 26vw, 480px) minmax(0, 1fr);
+    border-top-left-radius: 14px;
+    border-top: 1px solid #e8e8ec;
+    border-left: 1px solid #e8e8ec;
+  }
+}
+
+.dynamic-panel {
+  min-width: 0;
+  min-height: 0;
+  height: 100%;
+  background: #ffffff;
+  border-right: 1px solid #ececef;
+  overflow: hidden;
+}
+
+.chat-workspace {
+  min-width: 0;
+  min-height: 0;
+  height: 100%;
+  background: #ffffff;
+  overflow: hidden;
+  position: relative;
+}
+
+.chat-center-grid {
+  display: grid;
+  grid-template-rows: 84px minmax(0, 1fr) auto;
+  min-width: 0;
+  min-height: 0;
+  height: 100%;
+}
+
+/* Subtle custom scrollbars */
+.thin-scroll {
+  scrollbar-width: thin;
+  scrollbar-color: rgba(133, 133, 143, 0.25) transparent;
+}
+
+.thin-scroll::-webkit-scrollbar {
+  width: 5px;
+  height: 5px;
+}
+
+.thin-scroll::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.thin-scroll::-webkit-scrollbar-thumb {
+  background: rgba(133, 133, 143, 0.25);
+  border-radius: 9999px;
+}
+
+.thin-scroll::-webkit-scrollbar-thumb:hover {
+  background: rgba(133, 133, 143, 0.42);
+}
+
+@keyframes authStepEnter {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes msgEnter {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes menuPop {
+  from {
+    opacity: 0;
+    transform: translateY(4px) scale(0.98);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes typingDot {
+  0%,
+  80%,
+  100% {
+    opacity: 0.3;
+    transform: translateY(0);
+  }
+  40% {
+    opacity: 1;
+    transform: translateY(-2px);
+  }
+}
+
+.auth-step-enter {
+  animation: authStepEnter 220ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.msg-enter {
+  animation: msgEnter 180ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.menu-pop {
+  animation: menuPop 160ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.typing-dot {
+  animation: typingDot 1.2s infinite ease-in-out;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .auth-step-enter,
+  .msg-enter,
+  .menu-pop,
+  .typing-dot {
+    animation: none;
+  }
+}

@@ -1,0 +1,35 @@
+import http from "http";
+import { Server } from "socket.io";
+import { createApp } from "./app";
+import { env } from "./config/env";
+import { startCleanupJobs } from "./jobs/cleanup";
+import { registerChatHandlers } from "./sockets/chatSocket";
+import {
+  ClientToServerEvents,
+  InterServerEvents,
+  ServerToClientEvents,
+  SocketData,
+} from "./types/chat";
+
+const app = createApp();
+const httpServer = http.createServer(app);
+
+const io = new Server<
+  ClientToServerEvents,
+  ServerToClientEvents,
+  InterServerEvents,
+  SocketData
+>(httpServer, {
+  cors: {
+    origin: env.CLIENT_URL,
+    methods: ["GET", "POST"],
+    credentials: true,
+  },
+});
+
+registerChatHandlers(io);
+startCleanupJobs();
+
+httpServer.listen(env.PORT, () => {
+  console.log(`Server running on http://localhost:${env.PORT}`);
+});

@@ -1,0 +1,48 @@
+import type { EncryptedMessageItem } from "./messaging";
+
+export interface ServerToClientEvents {
+  new_message: (message: EncryptedMessageItem) => void;
+  message_updated: (payload: {
+    conversationId: string;
+    messageId: string;
+    ciphertext: string;
+    editedAt: string;
+  }) => void;
+  message_deleted: (payload: {
+    conversationId: string;
+    messageId: string;
+    deletedAt: string;
+  }) => void;
+  message_read: (payload: {
+    conversationId: string;
+    messageId: string;
+    readerId: string;
+    readAt: string;
+  }) => void;
+  message_reaction: (payload: {
+    conversationId: string;
+    messageId: string;
+    userId: string;
+    reactionCt: string | null;
+  }) => void;
+  conversation_updated: (payload: { conversationId: string }) => void;
+  conversation_typing: (payload: {
+    conversationId: string;
+    userId: string;
+    username: string;
+    isTyping: boolean;
+  }) => void;
+  presence_update: (payload: {
+    userId: string;
+    isOnline: boolean;
+    lastSeenAt: string | null;
+  }) => void;
+  sync_conversations: () => void;
+}
+
+export interface ClientToServerEvents {
+  conversation_typing: (payload: {
+    conversationId: string;
+    isTyping: boolean;
+  }) => void;
+}

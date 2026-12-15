@@ -1,0 +1,88 @@
+import { Pool } from "pg";
+import { lt } from "drizzle-orm";
+import { env } from "../config/env";
+import { db } from "../db";
+import { emailOtps, mediaBlobs, stories } from "../db/schema";
+import { mediaStorage } from "../services/storage";
+
+let adminPool: Pool | null = null;
+
+function getAdminPool(): Pool | null {
+  if (!env.DATABASE_ADMIN_URL) return null;
+  if (!adminPool) {
+    const isLocal =
+      env.DATABASE_ADMIN_URL.includes("localhost") ||
+      env.DATABASE_ADMIN_URL.includes("127.0.0.1");
+    adminPool = new Pool({
+      connectionString: env.DATABASE_ADMIN_URL,
+      ssl: !isLocal ? { rejectUnauthorized: false } : false,
+    });
+  }
+  return adminPool;
+}
+
+export async function runMinuteCleanup(): Promise<void> {
+  if (!env.DATABASE_URL) return;
+  const now = new Date();
+
+  try {
+    await db.delete(stories).where(lt(stories.expiresAt, now));
+
+    const expiredMedia = await db
+      .delete(mediaBlobs)
+      .where(lt(mediaBlobs.expiresAt, now))
+      .returning({ storagePath: mediaBlobs.storagePath });
+
+    for (const row of expiredMedia) {
+      await mediaStorage.deleteBlob(row.storagePath).catch((err) => {
+        console.error("Failed to delete expired media file:", err);
+      });
+    }
+
+    const admin = getAdminPool();
+    if (admin) {
+      await admin.query("DELETE FROM messages WHERE expires_at < now()");
+    }
+  } catch (err) {
+    console.error("Minute cleanup job error:", err);
+  }
+}
+
+export async function runHourlyCleanup(): Promise<void> {
+  if (env.DATABASE_URL) {
+    try {
+      const otpCutoff = new Date(Date.now() - 24 * 60 * 60 * 1000);
+      await db.delete(emailOtps).where(lt(emailOtps.createdAt, otpCutoff));
+    } catch (err) {
+      console.error("OTP cleanup error:", err);
+    }
+  }
+
+  const admin = getAdminPool();
+  if (!admin) return;
+
+  try {
+    await admin.query(
+      "DELETE FROM sessions WHERE expires_at < now() OR revoked_at < now() - interval '30 days'"
+    );
+  } catch (err) {
+    console.error("Hourly cleanup job error:", err);
+  }
+}
+
+export function startCleanupJobs(): () => void {
+  const minuteTimer = setInterval(() => {
+    void runMinuteCleanup();
+  }, 60 * 1000);
+  minuteTimer.unref();
+
+  const hourlyTimer = setInterval(() => {
+    void runHourlyCleanup();
+  }, 60 * 60 * 1000);
+  hourlyTimer.unref();
+
+  return () => {
+    clearInterval(minuteTimer);
+    clearInterval(hourlyTimer);
+  };
+}
