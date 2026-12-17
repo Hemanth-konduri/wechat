@@ -1,28 +1,30 @@
-import { MessageSquare } from "lucide-react";
-
+import { ConversationSurface, useChatTheme } from "../themes/ThemeProvider";
 interface EmptyConversationProps {
   onNewChat: () => void;
 }
 
 export function EmptyConversation({ onNewChat }: EmptyConversationProps) {
+  const {theme}=useChatTheme();
   return (
-    <div className="flex h-full flex-col items-center justify-center bg-white px-6 text-center">
-      <div className="mb-3 flex h-11 w-11 items-center justify-center rounded-2xl bg-[#F1EBFF] text-[#8B5CF6]">
-        <MessageSquare className="h-5 w-5" strokeWidth={1.9} />
-      </div>
-      <h2 className="text-[16px] font-semibold text-[#1D1D22]">
-        Select a conversation
+    <ConversationSurface empty>
+      {theme.decorations && theme.art==="meadow" ? <img
+        src="/sunny.svg"
+        alt="Start a conversation"
+        className="mb-5 h-28 w-28 object-contain"
+      /> : <div className="theme-greeting" aria-hidden="true">✦</div>}
+      <h2 className="text-[26px] font-extrabold text-[#203C39]">
+        Who’s on your mind?
       </h2>
-      <p className="mt-1 max-w-xs text-[13px] text-[#85858F]">
-        Choose a contact or group from the sidebar to read and send messages.
+      <p className="mt-1.5 max-w-xs text-[13.5px] text-[#6D807C]">
+        Pick a chat or say hello to someone new.
       </p>
       <button
         type="button"
         onClick={onNewChat}
-        className="mt-3 text-[13px] font-medium text-[#7C4DFF] transition hover:text-[#8B5CF6] hover:underline"
+        className="mt-4 rounded-full bg-[#DDF1E9] px-5 py-2 text-[13px] font-semibold text-[#1A655C] transition hover:bg-[#CBE9DE]"
       >
-        Start a new conversation
+        Start a chat
       </button>
-    </div>
+    </ConversationSurface>
   );
 }

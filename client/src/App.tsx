@@ -1,15 +1,18 @@
-import { useEffect, useState } from "react";
+import { lazy, Suspense, useEffect, useState } from "react";
 import { ActivityModal, type ReportPrefill } from "./components/ActivityModal";
-import { AuthLayout } from "./components/auth/AuthLayout";
 import { ForgotPasswordFlow } from "./components/auth/ForgotPasswordFlow";
 import { LoginView } from "./components/auth/LoginView";
 import { RegisterFlow } from "./components/auth/RegisterFlow";
-import { ChatWorkspace, type DevPreviewBundle } from "./components/ChatWorkspace";
+import type { DevPreviewBundle } from "./components/ChatWorkspace";
 import { SafetyNumberModal } from "./components/SafetyNumberModal";
 import { AuthProvider, useAuth } from "./context/AuthContext";
 import { useAppRoute } from "./hooks/useAppRoute";
-import { sendAnalyticsHeartbeat } from "./lib/api";
+import { fetchSettings, sendAnalyticsHeartbeat } from "./lib/api";
 import { socket } from "./lib/socket";
+
+const ChatWorkspace = lazy(() => import("./components/ChatWorkspace").then(mod => ({ default: mod.ChatWorkspace })));
+const PrivacyPage = lazy(() => import("./components/privacy/PrivacyPage"));
+const LandingPage = lazy(() => import("./components/landing/LandingPage"));
 
 function AppShell() {
   const { user, accessToken, isLoading, e2eeStatus, logout } = useAuth();
@@ -35,13 +38,13 @@ function AppShell() {
         conversations: mod.PREVIEW_CONVERSATIONS,
         contacts: mod.PREVIEW_CONTACTS,
         lastPreviews: mod.PREVIEW_LAST_PREVIEWS,
-        messagesByConv: mod.PREVIEW_MESSAGES_BY_CONV,
+        messagesByConv: panelParam === "cards" ? { ...mod.PREVIEW_MESSAGES_BY_CONV, "conv-party-group": mod.CARD_PREVIEW } : mod.PREVIEW_MESSAGES_BY_CONV,
         stories: mod.PREVIEW_STORIES,
         avatars: mod.PREVIEW_AVATARS,
         attachments: mod.PREVIEW_ATTACHMENTS,
         sharedMedia: mod.PREVIEW_SHARED_MEDIA,
         initialConvId: "conv-party-group",
-        initialPanel: panelParam === "contacts" ? "contacts" : "info",
+        initialPanel: panelParam === "stories" ? "stories" : panelParam === "channels" ? "channels" : panelParam === "contacts" ? "contacts" : "info",
       });
     });
   }, [isDevPreviewRequested]);
@@ -51,27 +54,41 @@ function AppShell() {
     null
   );
   const [showKeys, setShowKeys] = useState(false);
-
+  const legal = route === "/privacy" || route === "/terms" || route === "/data-request";
   const isAuthenticated = Boolean(user && accessToken);
 
   useEffect(() => {
     if (isLoading || isDevPreviewRequested) return;
-    if (!isAuthenticated && route === "/") {
-      navigate("/login", { replace: true });
-    } else if (isAuthenticated && route !== "/") {
-      navigate("/", { replace: true });
+    if (isAuthenticated && !legal && route !== "/") {
+      navigate(new URLSearchParams(location.search).get("next")==="request" ? "/data-request" : "/", { replace: true });
     }
-  }, [isLoading, isAuthenticated, isDevPreviewRequested, route, navigate]);
+  }, [isLoading, isAuthenticated, isDevPreviewRequested, route, navigate, legal]);
 
   useEffect(() => {
     if (!user || !accessToken || isDevPreviewRequested) return;
+    if(legal) return;
+    let enabled=false;
+    let generation=0;
+    function refreshChoice(){
+      const current=++generation;
+      void fetchSettings().then(settings=>{
+        if(current===generation) enabled=settings.privacy?.analyticsEnabled===true;
+      }).catch(()=>{enabled=false});
+    }
+    refreshChoice();
+    window.addEventListener("analytics-choice",refreshChoice);
+    window.addEventListener("focus",refreshChoice);
     const timer = window.setInterval(() => {
-      if (document.visibilityState === "visible") {
+      if (enabled && document.visibilityState === "visible") {
         void sendAnalyticsHeartbeat(60).catch(() => undefined);
       }
     }, 60 * 1000);
-    return () => window.clearInterval(timer);
-  }, [user, accessToken, isDevPreviewRequested]);
+    return () => {
+      window.clearInterval(timer);
+      window.removeEventListener("analytics-choice",refreshChoice);
+      window.removeEventListener("focus",refreshChoice);
+    };
+  }, [user, accessToken, isDevPreviewRequested,legal]);
 
   if (isDevPreviewRequested && devPreviewBundle && devPreviewUser) {
     return (
@@ -97,24 +114,20 @@ function AppShell() {
 
   if (isLoading || isDevPreviewRequested) {
     return (
-      <div className="flex min-h-screen items-center justify-center bg-white text-sm text-neutral-500">
-        Loading...
+      <div className="flex min-h-screen flex-col items-center justify-center gap-3 bg-[#E6F1EB] text-sm text-[#203C39]">
+        <div className="h-8 w-8 animate-spin rounded-full border-2 border-[#DDF1E9] border-t-[#26756B]" />
+        <span>Loading Breev...</span>
       </div>
     );
   }
 
+  if (legal) return <PrivacyPage route={route}/>;
+
   if (!user || !accessToken) {
-    return (
-      <AuthLayout>
-        {route === "/register" ? (
-          <RegisterFlow onNavigate={(next) => navigate(next)} />
-        ) : route === "/forgot-password" ? (
-          <ForgotPasswordFlow onNavigate={(next) => navigate(next)} />
-        ) : (
-          <LoginView onNavigate={(next) => navigate(next)} />
-        )}
-      </AuthLayout>
-    );
+    if (route === "/") return <LandingPage />;
+    if (route === "/register") return <RegisterFlow onNavigate={navigate} />;
+    if (route === "/forgot-password") return <ForgotPasswordFlow onNavigate={navigate} />;
+    return <LoginView onNavigate={navigate} />;
   }
 
   const handleLogout = async () => {
@@ -155,7 +168,7 @@ function AppShell() {
 export function App() {
   return (
     <AuthProvider>
-      <AppShell />
+      <Suspense fallback={<div className="min-h-screen bg-[#d9f3ec]" />}><AppShell /></Suspense>
     </AuthProvider>
   );
 }

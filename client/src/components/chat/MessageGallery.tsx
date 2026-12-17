@@ -1,8 +1,8 @@
-import { Download, X } from "lucide-react";
 import { useEffect, useState } from "react";
 import { downloadEncryptedMedia } from "../../lib/api";
 import { decryptMediaToBlob } from "../../lib/mediaCrypto";
 import type { MediaAttachmentMeta } from "../../types/messaging";
+import { MediaLightboxModal } from "./MediaLightboxModal";
 
 export interface GalleryItemInput {
   id: string;
@@ -14,6 +14,7 @@ export interface GalleryItemInput {
 interface MessageGalleryProps {
   items: GalleryItemInput[];
   isOwn?: boolean;
+  onOpenMedia?: (mediaId: string) => void;
 }
 
 const imageUrlCache = new Map<string, string>();
@@ -72,7 +73,7 @@ function GalleryImageTile({
   if (failed) {
     return (
       <div
-        className={`${className} flex items-center justify-center rounded-[10px] bg-neutral-200/70 text-[11px] text-[#85858F]`}
+        className={`${className} flex items-center justify-center rounded-[10px] bg-neutral-200/70 text-[11px] text-[#6D807C]`}
       >
         Unavailable
       </div>
@@ -94,7 +95,7 @@ function GalleryImageTile({
         e.stopPropagation();
         onOpen(src, item.fileName);
       }}
-      className={`${className} group/img relative overflow-hidden rounded-[10px] bg-neutral-100 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#8B5CF6]`}
+      className={`${className} group/img relative overflow-hidden rounded-[10px] bg-neutral-100 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#26756B]`}
     >
       <img
         src={src}
@@ -105,13 +106,24 @@ function GalleryImageTile({
   );
 }
 
-export function MessageGallery({ items, isOwn = false }: MessageGalleryProps) {
-  const [lightbox, setLightbox] = useState<{
-    src: string;
-    fileName: string;
-  } | null>(null);
+export function MessageGallery({
+  items,
+  isOwn = false,
+  onOpenMedia,
+}: MessageGalleryProps) {
+  const [fallbackLightboxId, setFallbackLightboxId] = useState<string | null>(
+    null
+  );
 
   if (items.length === 0) return null;
+
+  const handleOpen = (itemId: string) => {
+    if (onOpenMedia) {
+      onOpenMedia(itemId);
+    } else {
+      setFallbackLightboxId(itemId);
+    }
+  };
 
   const count = items.length;
 
@@ -121,7 +133,7 @@ export function MessageGallery({ items, isOwn = false }: MessageGalleryProps) {
         <GalleryImageTile
           item={items[0]}
           className="h-52 w-full max-w-[300px]"
-          onOpen={(src, fileName) => setLightbox({ src, fileName })}
+          onOpen={() => handleOpen(items[0].id)}
         />
       );
     }
@@ -134,7 +146,7 @@ export function MessageGallery({ items, isOwn = false }: MessageGalleryProps) {
               key={item.id}
               item={item}
               className="h-32 w-full"
-              onOpen={(src, fileName) => setLightbox({ src, fileName })}
+              onOpen={() => handleOpen(item.id)}
             />
           ))}
         </div>
@@ -149,7 +161,7 @@ export function MessageGallery({ items, isOwn = false }: MessageGalleryProps) {
               key={item.id}
               item={item}
               className="h-28 w-full"
-              onOpen={(src, fileName) => setLightbox({ src, fileName })}
+              onOpen={() => handleOpen(item.id)}
             />
           ))}
         </div>
@@ -164,7 +176,7 @@ export function MessageGallery({ items, isOwn = false }: MessageGalleryProps) {
               key={item.id}
               item={item}
               className="h-28 w-full"
-              onOpen={(src, fileName) => setLightbox({ src, fileName })}
+              onOpen={() => handleOpen(item.id)}
             />
           ))}
         </div>
@@ -180,7 +192,7 @@ export function MessageGallery({ items, isOwn = false }: MessageGalleryProps) {
               key={item.id}
               item={item}
               className="col-span-3 h-28 w-full sm:h-32"
-              onOpen={(src, fileName) => setLightbox({ src, fileName })}
+              onOpen={() => handleOpen(item.id)}
             />
           ))}
           {items.slice(2, 5).map((item) => (
@@ -188,7 +200,7 @@ export function MessageGallery({ items, isOwn = false }: MessageGalleryProps) {
               key={item.id}
               item={item}
               className="col-span-2 h-24 w-full sm:h-28"
-              onOpen={(src, fileName) => setLightbox({ src, fileName })}
+              onOpen={() => handleOpen(item.id)}
             />
           ))}
         </div>
@@ -202,7 +214,7 @@ export function MessageGallery({ items, isOwn = false }: MessageGalleryProps) {
             key={item.id}
             item={item}
             className="h-24 w-full"
-            onOpen={(src, fileName) => setLightbox({ src, fileName })}
+            onOpen={() => handleOpen(item.id)}
           />
         ))}
       </div>
@@ -214,43 +226,21 @@ export function MessageGallery({ items, isOwn = false }: MessageGalleryProps) {
       {renderGrid()}
       {isOwn ? null : null}
 
-      {lightbox && (
-        <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4 backdrop-blur-[2px]"
-          onClick={(e) => {
-            e.stopPropagation();
-            setLightbox(null);
-          }}
-        >
-          <div
-            className="relative max-h-[90vh] max-w-[90vw]"
-            onClick={(e) => e.stopPropagation()}
-          >
-            <div className="absolute -top-11 right-0 flex items-center gap-2">
-              <a
-                href={lightbox.src}
-                download={lightbox.fileName}
-                className="inline-flex items-center gap-1.5 rounded-full bg-white/15 px-3 py-1.5 text-xs font-medium text-white transition hover:bg-white/25"
-              >
-                <Download className="h-3.5 w-3.5" />
-                Save
-              </a>
-              <button
-                type="button"
-                onClick={() => setLightbox(null)}
-                aria-label="Close image preview"
-                className="flex h-8 w-8 items-center justify-center rounded-full bg-white/15 text-white transition hover:bg-white/25"
-              >
-                <X className="h-4 w-4" />
-              </button>
-            </div>
-            <img
-              src={lightbox.src}
-              alt={lightbox.fileName}
-              className="max-h-[85vh] max-w-full rounded-xl object-contain"
-            />
-          </div>
-        </div>
+      {fallbackLightboxId && (
+        <MediaLightboxModal
+          items={items.map((i) => ({
+            id: i.id,
+            senderId: "media",
+            senderName: i.fileName,
+            createdAt: new Date().toISOString(),
+            fileName: i.fileName,
+            mimeType: i.media?.mimeType || "image/jpeg",
+            media: i.media,
+            previewUrl: i.previewUrl,
+          }))}
+          initialItemId={fallbackLightboxId}
+          onClose={() => setFallbackLightboxId(null)}
+        />
       )}
     </div>
   );

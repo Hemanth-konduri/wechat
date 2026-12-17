@@ -1,5 +1,6 @@
 import { Search } from "lucide-react";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
+import { WECHAT_STICKERS, type StickerItem } from "../../config/stickers";
 
 interface EmojiEntry {
   char: string;
@@ -322,12 +323,23 @@ const EMOJI_CATEGORIES: EmojiCategory[] = [
 ];
 
 interface EmojiPickerPopoverProps {
+  initialTab?: "emojis" | "stickers";
   onSelect: (emoji: string) => void;
+  onSelectSticker?: (sticker: StickerItem) => void;
 }
 
-export function EmojiPickerPopover({ onSelect }: EmojiPickerPopoverProps) {
+export function EmojiPickerPopover({
+  initialTab = "emojis",
+  onSelect,
+  onSelectSticker,
+}: EmojiPickerPopoverProps) {
+  const [tab, setTab] = useState<"emojis" | "stickers">(initialTab);
   const [activeCategory, setActiveCategory] = useState("smileys");
   const [search, setSearch] = useState("");
+
+  useEffect(() => {
+    setTab(initialTab);
+  }, [initialTab]);
 
   const displayedEmojis = useMemo(() => {
     const q = search.trim().toLowerCase();
@@ -342,24 +354,64 @@ export function EmojiPickerPopover({ onSelect }: EmojiPickerPopoverProps) {
     );
   }, [activeCategory, search]);
 
+  const displayedStickers = useMemo(() => {
+    const q = search.trim().toLowerCase();
+    if (!q) return WECHAT_STICKERS;
+    return WECHAT_STICKERS.filter(
+      (s) =>
+        s.label.toLowerCase().includes(q) ||
+        s.keywords.toLowerCase().includes(q)
+    );
+  }, [search]);
+
   return (
-    <div className="menu-pop absolute bottom-12 right-0 z-40 flex w-[300px] flex-col overflow-hidden rounded-2xl border border-[#E6E6EB] bg-white shadow-[0_12px_32px_rgba(29,29,34,0.12)] sm:w-[320px]">
+    <div className="menu-pop absolute bottom-12 right-0 z-40 flex w-[310px] flex-col overflow-hidden rounded-2xl border border-[#E6E6EB] bg-white shadow-[0_12px_32px_rgba(29,29,34,0.12)] sm:w-[336px]">
+      {/* Top Tabs: Emojis | Stickers */}
+      {onSelectSticker && (
+        <div className="grid grid-cols-2 gap-1 border-b border-[#F0F0F4] bg-[#FAFAFC] p-1.5">
+          <button
+            type="button"
+            onClick={() => setTab("emojis")}
+            className={`rounded-xl py-1.5 text-[12.5px] font-semibold transition ${
+              tab === "emojis"
+                ? "bg-white text-[#1A655C] shadow-2xs"
+                : "text-[#526B67] hover:text-[#203C39]"
+            }`}
+          >
+            Emojis
+          </button>
+          <button
+            type="button"
+            onClick={() => setTab("stickers")}
+            className={`rounded-xl py-1.5 text-[12.5px] font-semibold transition ${
+              tab === "stickers"
+                ? "bg-white text-[#1A655C] shadow-2xs"
+                : "text-[#526B67] hover:text-[#203C39]"
+            }`}
+          >
+            Stickers (30)
+          </button>
+        </div>
+      )}
+
       {/* Search bar */}
       <div className="border-b border-[#F0F0F4] p-2.5">
         <div className="relative">
-          <Search className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-[#85858F]" />
+          <Search className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-[#6D807C]" />
           <input
             type="text"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
-            placeholder="Search emojis..."
-            className="h-8 w-full rounded-lg bg-[#F5F5F7] pl-8 pr-3 text-[12.5px] text-[#1D1D22] placeholder-[#85858F] focus:outline-none"
+            placeholder={
+              tab === "stickers" ? "Search stickers..." : "Search emojis..."
+            }
+            className="h-8 w-full rounded-lg bg-[#F2F6F3] pl-8 pr-3 text-[12.5px] text-[#203C39] placeholder-[#6D807C] focus:outline-none"
           />
         </div>
       </div>
 
-      {/* Category tabs */}
-      {!search.trim() && (
+      {/* Category tabs (for Emojis) */}
+      {tab === "emojis" && !search.trim() && (
         <div className="flex items-center justify-between border-b border-[#F0F0F4] px-2 py-1.5">
           {EMOJI_CATEGORIES.map((cat) => (
             <button
@@ -370,8 +422,8 @@ export function EmojiPickerPopover({ onSelect }: EmojiPickerPopoverProps) {
               aria-label={cat.label}
               className={`flex h-7 w-7 items-center justify-center rounded-lg text-[15px] transition ${
                 activeCategory === cat.id
-                  ? "bg-[#F1EBFF]"
-                  : "hover:bg-[#F5F5F7]"
+                  ? "bg-[#DDF1E9]"
+                  : "hover:bg-[#F2F6F3]"
               }`}
             >
               {cat.icon}
@@ -380,10 +432,38 @@ export function EmojiPickerPopover({ onSelect }: EmojiPickerPopoverProps) {
         </div>
       )}
 
-      {/* Emoji grid */}
-      <div className="h-[210px] overflow-y-auto p-2 thin-scroll">
-        {displayedEmojis.length === 0 ? (
-          <p className="py-10 text-center text-[12px] text-[#85858F]">
+      {/* Grid */}
+      <div className="h-[224px] overflow-y-auto p-2 thin-scroll">
+        {tab === "stickers" && onSelectSticker ? (
+          displayedStickers.length === 0 ? (
+            <p className="py-10 text-center text-[12px] text-[#6D807C]">
+              No stickers found
+            </p>
+          ) : (
+            <div className="grid grid-cols-4 gap-1.5">
+              {displayedStickers.map((sticker) => (
+                <button
+                  key={sticker.id}
+                  type="button"
+                  onClick={() => onSelectSticker(sticker)}
+                  title={sticker.label}
+                  className="group/stk flex flex-col items-center justify-center rounded-xl p-1.5 transition hover:bg-[#DDF1E9]"
+                >
+                  <img
+                    src={sticker.svgUrl}
+                    alt={sticker.label}
+                    loading="lazy"
+                    className="h-14 w-14 object-contain transition-transform duration-150 group-hover/stk:scale-110"
+                  />
+                  <span className="mt-0.5 max-w-full truncate text-[10px] font-medium text-[#526B67]">
+                    {sticker.label}
+                  </span>
+                </button>
+              ))}
+            </div>
+          )
+        ) : displayedEmojis.length === 0 ? (
+          <p className="py-10 text-center text-[12px] text-[#6D807C]">
             No emojis found
           </p>
         ) : (
@@ -393,7 +473,7 @@ export function EmojiPickerPopover({ onSelect }: EmojiPickerPopoverProps) {
                 key={item.char}
                 type="button"
                 onClick={() => onSelect(item.char)}
-                className="flex h-8 w-8 items-center justify-center rounded-lg text-[19px] transition hover:bg-[#F1EBFF]"
+                className="flex h-8 w-8 items-center justify-center rounded-lg text-[19px] transition hover:bg-[#DDF1E9]"
               >
                 {item.char}
               </button>

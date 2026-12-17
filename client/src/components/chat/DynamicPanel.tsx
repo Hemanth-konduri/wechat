@@ -19,15 +19,20 @@ interface DynamicPanelProps {
   currentUser: AuthUser;
   e2eeStatus: E2EEStatusState;
   conversations: ConversationSummary[];
+  loadingConversations?: boolean;
   contacts: ContactListItem[];
   lastPreviews: Record<string, string>;
   avatarMap?: Record<string, string>;
   activeConvId: string | null;
-  selectedChannelId: string | null;
+  selectedChannel: ChannelSummary | null;
+  onCreateChannel: () => void;
   selectedStoryId: string | null;
   searchFilter: string;
   isPreview?: boolean;
   groupsInitialMode?: "list" | "create";
+  stories: DecryptedStoryItem[];
+  storiesLoading: boolean;
+  storiesError: string | null;
   onChangeSearch: (value: string) => void;
   onSelectSection: (section: NavigationSection) => void;
   onSelectConversation: (convId: string) => void;
@@ -35,7 +40,12 @@ interface DynamicPanelProps {
   onConversationCreated: (conv: ConversationSummary) => void;
   onContactsUpdated: (contacts: ContactListItem[]) => void;
   onSelectChannel: (channel: ChannelSummary) => void;
-  onSelectStory: (story: DecryptedStoryItem) => void;
+  onSelectStory: (
+    story: DecryptedStoryItem,
+    authorStories: DecryptedStoryItem[]
+  ) => void;
+  onManageStories: () => void;
+  onCreateStory: (mode: "media" | "text" | "voice") => void;
   onNewGroup: () => void;
   onLogout: () => void;
   getTitle: (conv: ConversationSummary) => string;
@@ -47,15 +57,20 @@ export function DynamicPanel({
   currentUser,
   e2eeStatus,
   conversations,
+  loadingConversations = false,
   contacts,
   lastPreviews,
   avatarMap = {},
   activeConvId,
-  selectedChannelId,
+  selectedChannel,
+  onCreateChannel,
   selectedStoryId,
   searchFilter,
   isPreview = false,
   groupsInitialMode = "list",
+  stories,
+  storiesLoading,
+  storiesError,
   onChangeSearch,
   onSelectSection,
   onSelectConversation,
@@ -64,6 +79,8 @@ export function DynamicPanel({
   onContactsUpdated,
   onSelectChannel,
   onSelectStory,
+  onManageStories,
+  onCreateStory,
   onNewGroup,
   onLogout,
   getTitle,
@@ -80,11 +97,13 @@ export function DynamicPanel({
           <ConversationList
             currentUserId={currentUser.id}
             conversations={conversations}
+            loading={loadingConversations}
             contacts={contacts}
             lastPreviews={lastPreviews}
             avatarMap={avatarMap}
             activeConvId={activeConvId}
             searchFilter={searchFilter}
+            isPreview={isPreview}
             onChangeSearch={onChangeSearch}
             onSelectConversation={onSelectConversation}
             onStartDirectChat={onStartDirectChat}
@@ -109,6 +128,7 @@ export function DynamicPanel({
           <GroupsPanel
             currentUserId={currentUser.id}
             conversations={conversations}
+            loading={loadingConversations}
             contacts={contacts}
             lastPreviews={lastPreviews}
             avatarMap={avatarMap}
@@ -122,7 +142,8 @@ export function DynamicPanel({
 
         {activeNav === "channels" && (
           <ChannelsPanel
-            selectedChannelId={selectedChannelId}
+            selectedChannel={selectedChannel}
+            onCreate={onCreateChannel}
             isPreview={isPreview}
             onSelectChannel={onSelectChannel}
           />
@@ -133,10 +154,15 @@ export function DynamicPanel({
             currentUserId={currentUser.id}
             currentUserName={currentUser.displayName}
             currentUserAvatarBlobId={currentUser.avatarBlobId}
+            contacts={contacts}
             selectedStoryId={selectedStoryId}
             avatarMap={avatarMap}
-            isPreview={isPreview}
+            stories={stories}
+            loading={storiesLoading}
+            error={storiesError}
             onSelectStory={onSelectStory}
+            onManageStories={onManageStories}
+            onCreateStory={onCreateStory}
           />
         )}
 

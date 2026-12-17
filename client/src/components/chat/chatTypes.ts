@@ -63,11 +63,11 @@ export function getInitials(label: string): string {
 }
 
 const AVATAR_TONES = [
-  "bg-[#F1EBFF] text-[#6D38FF]",
-  "bg-[#E8F0FE] text-[#1E56C5]",
-  "bg-[#FEF3C7] text-[#A16207]",
-  "bg-[#DCFCE7] text-[#15803D]",
-  "bg-[#FCE7F3] text-[#BE185D]",
+  "bg-[#FFE0CA] text-[#924D2F]",
+  "bg-[#DCEAF6] text-[#355E82]",
+  "bg-[#FFF0BB] text-[#876218]",
+  "bg-[#D4EFE6] text-[#216556]",
+  "bg-[#F4DFEA] text-[#88466B]",
 ];
 
 export function getAvatarTone(seed: string): string {

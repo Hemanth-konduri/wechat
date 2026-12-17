@@ -60,7 +60,7 @@ export function ConversationInfo({
             onClick={onBackToContacts}
             aria-label="Back to contacts"
             title="Back to contacts"
-            className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-[#85858F] transition hover:bg-white hover:text-[#1D1D22]"
+            className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-[#6D807C] transition hover:bg-white hover:text-[#203C39]"
           >
             <ChevronLeft className="h-4 w-4" />
           </button>
@@ -68,7 +68,11 @@ export function ConversationInfo({
           <UserAvatar
             seed={conversation.id}
             name={title}
-            avatarBlobId={conversation.peer?.avatarBlobId}
+            avatarBlobId={
+              conversation.type === "group"
+                ? conversation.group?.iconBlobId
+                : conversation.peer?.avatarBlobId
+            }
             avatarUrl={avatarUrl}
             size="md"
             isOnline={
@@ -78,10 +82,10 @@ export function ConversationInfo({
           />
 
           <div className="min-w-0">
-            <h2 className="truncate text-[14.5px] font-semibold text-[#1D1D22]">
+            <h2 className="truncate text-[14.5px] font-semibold text-[#203C39]">
               {title}
             </h2>
-            <p className="truncate text-[11.5px] text-[#85858F]">
+            <p className="truncate text-[11.5px] text-[#6D807C]">
               {conversation.type === "group"
                 ? `${conversation.members.length} members`
                 : conversation.peer?.username
@@ -99,8 +103,8 @@ export function ConversationInfo({
             title={isMuted ? "Unmute notifications" : "Mute notifications"}
             className={`flex h-8 w-8 items-center justify-center rounded-full transition ${
               isMuted
-                ? "bg-[#F1EBFF] text-[#7C4DFF]"
-                : "text-[#85858F] hover:bg-white hover:text-[#1D1D22]"
+                ? "bg-[#DDF1E9] text-[#1A655C]"
+                : "text-[#6D807C] hover:bg-white hover:text-[#203C39]"
             }`}
           >
             {isMuted ? (
@@ -115,7 +119,7 @@ export function ConversationInfo({
             onClick={onOpenGroupModal}
             aria-label="More settings"
             title="Conversation settings"
-            className="flex h-8 w-8 items-center justify-center rounded-full text-[#85858F] transition hover:bg-white hover:text-[#1D1D22]"
+            className="flex h-8 w-8 items-center justify-center rounded-full text-[#6D807C] transition hover:bg-white hover:text-[#203C39]"
           >
             <MoreVertical className="h-4 w-4" strokeWidth={1.9} />
           </button>
@@ -138,13 +142,13 @@ export function ConversationInfo({
           />
         ) : (
           <section className="space-y-3">
-            <h3 className="text-[14px] font-semibold text-[#1D1D22]">
+            <h3 className="text-[14px] font-semibold text-[#203C39]">
               Contact & Privacy
             </h3>
 
             {conversation.peer?.about && (
-              <div className="rounded-xl bg-white px-3.5 py-2.5 text-[13px] text-[#1D1D22]">
-                <p className="text-[11px] font-medium text-[#85858F]">About</p>
+              <div className="rounded-xl bg-white px-3.5 py-2.5 text-[13px] text-[#203C39]">
+                <p className="text-[11px] font-medium text-[#6D807C]">About</p>
                 <p className="mt-0.5">{conversation.peer.about}</p>
               </div>
             )}
@@ -153,10 +157,10 @@ export function ConversationInfo({
               <button
                 type="button"
                 onClick={onTogglePin}
-                className="flex w-full items-center justify-between rounded-xl px-3 py-2 text-left text-[13px] font-medium text-[#1D1D22] transition hover:bg-white"
+                className="flex w-full items-center justify-between rounded-xl px-3 py-2 text-left text-[13px] font-medium text-[#203C39] transition hover:bg-white"
               >
                 <span className="flex items-center gap-2.5">
-                  <Pin className="h-4 w-4 text-[#85858F]" />
+                  <Pin className="h-4 w-4 text-[#6D807C]" />
                   {conversation.membership.isPinned
                     ? "Unpin conversation"
                     : "Pin conversation"}
@@ -166,10 +170,10 @@ export function ConversationInfo({
               <button
                 type="button"
                 onClick={onOpenKeys}
-                className="flex w-full items-center justify-between rounded-xl px-3 py-2 text-left text-[13px] font-medium text-[#1D1D22] transition hover:bg-white"
+                className="flex w-full items-center justify-between rounded-xl px-3 py-2 text-left text-[13px] font-medium text-[#203C39] transition hover:bg-white"
               >
                 <span className="flex items-center gap-2.5">
-                  <ShieldCheck className="h-4 w-4 text-[#85858F]" />
+                  <ShieldCheck className="h-4 w-4 text-[#6D807C]" />
                   Security info
                 </span>
               </button>

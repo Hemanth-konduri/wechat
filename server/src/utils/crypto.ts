@@ -78,7 +78,7 @@ export function signAccessToken(payload: AccessTokenPayload): string {
 }
 
 export function verifyAccessToken(token: string): AccessTokenPayload {
-  const decoded = jwt.verify(token, env.JWT_ACCESS_SECRET);
+  const decoded = jwt.verify(token, env.JWT_ACCESS_SECRET, {algorithms:["HS256"]});
   if (
     typeof decoded !== "object" ||
     decoded === null ||
@@ -106,7 +106,7 @@ export function signResetToken(
 }
 
 export function verifyResetToken(token: string): ResetTokenPayload {
-  const decoded = jwt.verify(token, env.JWT_ACCESS_SECRET);
+  const decoded = jwt.verify(token, env.JWT_ACCESS_SECRET, {algorithms:["HS256"]});
   if (
     typeof decoded !== "object" ||
     decoded === null ||

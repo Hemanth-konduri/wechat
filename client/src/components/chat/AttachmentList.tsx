@@ -62,11 +62,11 @@ export function AttachmentList({ attachments }: AttachmentListProps) {
         onClick={() => setExpanded((p) => !p)}
         className="flex w-full items-center justify-between text-left"
       >
-        <span className="text-[14px] font-semibold text-[#1D1D22]">
+        <span className="text-[14px] font-semibold text-[#203C39]">
           Attachments
         </span>
         <ChevronDown
-          className={`h-4 w-4 text-[#85858F] transition-transform duration-150 ${
+          className={`h-4 w-4 text-[#6D807C] transition-transform duration-150 ${
             expanded ? "rotate-0" : "-rotate-90"
           }`}
         />
@@ -88,14 +88,14 @@ export function AttachmentList({ attachments }: AttachmentListProps) {
                     key={item.id}
                     className="group flex items-center gap-3 rounded-xl px-1 py-1 transition hover:bg-white/70"
                   >
-                    <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[#F1EBFF] text-[10px] font-semibold uppercase text-[#7C4DFF]">
+                    <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[#DDF1E9] text-[10px] font-semibold uppercase text-[#1A655C]">
                       {tag}
                     </div>
                     <div className="min-w-0 flex-1">
-                      <p className="truncate text-[13px] font-medium text-[#1D1D22]">
+                      <p className="truncate text-[13px] font-medium text-[#203C39]">
                         {item.fileName}
                       </p>
-                      <p className="truncate text-[11px] text-[#85858F]">
+                      <p className="truncate text-[11px] text-[#6D807C]">
                         {formatFileSize(item.sizeBytes)} ·{" "}
                         {formatAttachmentDate(item.createdAt)}
                       </p>
@@ -106,7 +106,7 @@ export function AttachmentList({ attachments }: AttachmentListProps) {
                       onClick={() => void handleDownload(item)}
                       aria-label={`Download ${item.fileName}`}
                       title="Download"
-                      className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-[#85858F] opacity-0 transition group-hover:opacity-100 hover:bg-white hover:text-[#7C4DFF] focus:opacity-100 disabled:opacity-50"
+                      className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-[#6D807C] opacity-0 transition group-hover:opacity-100 hover:bg-white hover:text-[#1A655C] focus:opacity-100 disabled:opacity-50"
                     >
                       <Download className="h-3.5 w-3.5" />
                     </button>
@@ -120,7 +120,7 @@ export function AttachmentList({ attachments }: AttachmentListProps) {
             <button
               type="button"
               onClick={() => setShowAll((prev) => !prev)}
-              className="text-[12px] font-medium text-[#7C4DFF] transition hover:text-[#8B5CF6]"
+              className="text-[12px] font-medium text-[#1A655C] transition hover:text-[#26756B]"
             >
               {showAll ? "Show less" : "View all"}
             </button>

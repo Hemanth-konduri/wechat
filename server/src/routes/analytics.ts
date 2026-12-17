@@ -58,7 +58,7 @@ analyticsRouter.get("/me", async (req: Request, res: Response) => {
     );
 
     res.status(200).json({
-      analyticsEnabled: privacy ? privacy.analyticsEnabled : true,
+      analyticsEnabled: privacy?.analyticsEnabled ?? false,
       totals,
       days: rows,
     });

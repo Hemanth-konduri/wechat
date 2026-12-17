@@ -838,3 +838,15 @@ export const PREVIEW_SHARED_MEDIA: SharedMediaEntry[] = PARTY_GALLERY.map(
     previewUrl: img.url,
   })
 );
+
+const party = PREVIEW_MESSAGES_BY_CONV["conv-party-group"];
+export const CARD_PREVIEW: ChatMessageItem[] = [
+  {
+    ...party[1], id:"sample-vote", kind:"poll", decryptedText:"Which day works best?",
+    decryptedPayload: {text:"",visibility:"private",poll:{question:"Which day works best?",options:["Saturday","Sunday"],allowMultiple:false}},
+  },
+  {
+    ...party[0], id:"sample-plans",kind:"event",decryptedText:"Picnic in the park",createdAt:party[2].createdAt,
+    decryptedPayload:{text:"",visibility:"totals",event:{title:"Picnic in the park",startsAt:"2027-03-20T08:30:00Z",location:"Meet by the fountain"}},
+  },
+];

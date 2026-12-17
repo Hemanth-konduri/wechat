@@ -124,12 +124,12 @@ export function ProfilePanel({
             type="button"
             onClick={onBack}
             aria-label="Back"
-            className="flex h-9 w-9 items-center justify-center rounded-full text-[#60606A] transition hover:bg-[#F5F5F7] hover:text-[#1D1D22]"
+            className="flex h-9 w-9 items-center justify-center rounded-full text-[#496762] transition hover:bg-[#F2F6F3] hover:text-[#203C39]"
           >
             <ChevronLeft className="h-5 w-5" />
           </button>
         )}
-        <h2 className="text-[23px] font-semibold tracking-tight text-[#1D1D22]">
+        <h2 className="text-[23px] font-semibold tracking-tight text-[#203C39]">
           Profile
         </h2>
       </div>
@@ -150,7 +150,7 @@ export function ProfilePanel({
           </div>
 
           <div className="mt-7 flex items-center gap-2">
-            <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-full bg-[#F1EBFF] px-3.5 py-1.5 text-[12.5px] font-medium text-[#7C4DFF] transition hover:bg-[#E7DCFF]">
+            <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-full bg-[#DDF1E9] px-3.5 py-1.5 text-[12.5px] font-medium text-[#1A655C] transition hover:bg-[#CBE9DE]">
               <Camera className="h-3.5 w-3.5" />
               <span>Change photo</span>
               <input
@@ -166,7 +166,7 @@ export function ProfilePanel({
                 type="button"
                 onClick={() => void handleRemoveAvatar()}
                 disabled={saving}
-                className="inline-flex items-center gap-1 rounded-full bg-[#F5F5F7] px-3 py-1.5 text-[12.5px] font-medium text-[#60606A] transition hover:bg-rose-50 hover:text-rose-600"
+                className="inline-flex items-center gap-1 rounded-full bg-[#F2F6F3] px-3 py-1.5 text-[12.5px] font-medium text-[#496762] transition hover:bg-rose-50 hover:text-rose-600"
               >
                 <Trash2 className="h-3.5 w-3.5" />
                 <span>Remove</span>
@@ -176,7 +176,7 @@ export function ProfilePanel({
         </div>
 
         {message && (
-          <div className="mb-3 flex items-center gap-1.5 rounded-xl bg-[#F1EBFF] px-3.5 py-2 text-xs font-medium text-[#7C4DFF]">
+          <div className="mb-3 flex items-center gap-1.5 rounded-xl bg-[#DDF1E9] px-3.5 py-2 text-xs font-medium text-[#1A655C]">
             <Check className="h-3.5 w-3.5" />
             <span>{message}</span>
           </div>
@@ -191,7 +191,7 @@ export function ProfilePanel({
         {/* Editable Profile Fields */}
         <form onSubmit={handleSave} className="space-y-4">
           <div>
-            <label className="mb-1 block text-[12px] font-medium text-[#85858F]">
+            <label className="mb-1 block text-[12px] font-medium text-[#6D807C]">
               Display Name
             </label>
             <input
@@ -199,55 +199,55 @@ export function ProfilePanel({
               required
               value={displayName}
               onChange={(e) => setDisplayName(e.target.value)}
-              className="h-[44px] w-full rounded-xl border border-[#E5E5EA] bg-[#F5F5F7] px-3.5 text-[14px] text-[#1D1D22] focus:border-[#8B5CF6] focus:bg-white focus:outline-none"
+              className="h-[44px] w-full rounded-xl border border-[#E5E5EA] bg-[#F2F6F3] px-3.5 text-[14px] text-[#203C39] focus:border-[#26756B] focus:bg-white focus:outline-none"
             />
           </div>
 
           <div>
-            <label className="mb-1 block text-[12px] font-medium text-[#85858F]">
+            <label className="mb-1 block text-[12px] font-medium text-[#6D807C]">
               About / Bio
             </label>
             <textarea
               rows={2}
               value={about}
               onChange={(e) => setAbout(e.target.value)}
-              placeholder="Hey there! I am using WeChat."
-              className="w-full rounded-xl border border-[#E5E5EA] bg-[#F5F5F7] p-3 text-[13.5px] text-[#1D1D22] placeholder-[#85858F] focus:border-[#8B5CF6] focus:bg-white focus:outline-none"
+              placeholder="Hey there! I am using Breev."
+              className="w-full rounded-xl border border-[#E5E5EA] bg-[#F2F6F3] p-3 text-[13.5px] text-[#203C39] placeholder-[#6D807C] focus:border-[#26756B] focus:bg-white focus:outline-none"
             />
           </div>
 
           <button
             type="submit"
             disabled={saving || isPreview}
-            className="w-full rounded-full bg-[#8B5CF6] py-2.5 text-[13.5px] font-semibold text-white transition hover:bg-[#7C4DFF] disabled:opacity-50"
+            className="w-full rounded-full bg-[#26756B] py-2.5 text-[13.5px] font-semibold text-white transition hover:bg-[#1A655C] disabled:opacity-50"
           >
             {saving ? "Saving..." : "Save Profile"}
           </button>
         </form>
 
         {/* Read-only Account Info */}
-        <div className="mt-6 space-y-3 rounded-2xl border border-[#ECECEF] bg-[#FAFAFC] p-4">
-          <h3 className="text-[11.5px] font-semibold uppercase tracking-wider text-[#85858F]">
+        <div className="mt-6 space-y-3 rounded-2xl border border-[#E7EDE9] bg-[#FAFAFC] p-4">
+          <h3 className="text-[11.5px] font-semibold uppercase tracking-wider text-[#6D807C]">
             Account Information
           </h3>
 
           <div className="flex items-center justify-between text-[13px]">
-            <span className="text-[#85858F]">Username</span>
-            <span className="font-medium text-[#1D1D22]">
+            <span className="text-[#6D807C]">Username</span>
+            <span className="font-medium text-[#203C39]">
               @{currentUser.username}
             </span>
           </div>
 
           <div className="flex items-center justify-between text-[13px]">
-            <span className="text-[#85858F]">Email</span>
-            <span className="truncate font-medium text-[#1D1D22]">
+            <span className="text-[#6D807C]">Email</span>
+            <span className="truncate font-medium text-[#203C39]">
               {currentUser.email}
             </span>
           </div>
 
           <div className="flex items-center justify-between text-[13px]">
-            <span className="text-[#85858F]">Status</span>
-            <span className="inline-flex items-center gap-1 font-medium text-[#7C4DFF]">
+            <span className="text-[#6D807C]">Status</span>
+            <span className="inline-flex items-center gap-1 font-medium text-[#1A655C]">
               <ShieldCheck className="h-3.5 w-3.5" />
               {e2eeStatus.state === "ready" ? "Active" : "Loading..."}
             </span>

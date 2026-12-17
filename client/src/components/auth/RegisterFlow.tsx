@@ -1,3 +1,4 @@
+import { useAgreement } from "../privacy/Consent";
 import { FormEvent, useEffect, useRef, useState } from "react";
 import { useAuth } from "../../context/AuthContext";
 import type { AppRoute } from "../../hooks/useAppRoute";
@@ -8,7 +9,7 @@ import {
   resendRegistrationOtp,
   startRegistration,
 } from "../../lib/api";
-import { BrandMark } from "./BrandMark";
+import { AuthLayout } from "./AuthLayout";
 import { OtpInput } from "./OtpInput";
 import { PasswordInput } from "./PasswordInput";
 import {
@@ -34,9 +35,13 @@ type EmailStatus =
 
 const EMAIL_FORMAT_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
-export function RegisterFlow({ onNavigate }: RegisterFlowProps) {
+export function RegisterFlow({
+  onNavigate,
+}: RegisterFlowProps) {
+  const { acceptance, accepted, controls } = useAgreement();
   const { completeRegistration } = useAuth();
   const [step, setStep] = useState<1 | 2 | 3>(1);
+
 
   const [username, setUsername] = useState("");
   const [displayName, setDisplayName] = useState("");
@@ -192,12 +197,12 @@ export function RegisterFlow({ onNavigate }: RegisterFlowProps) {
 
   const handleVerifyOtp = async (e: FormEvent) => {
     e.preventDefault();
-    if (submitting || otp.length !== 6) return;
+    if (submitting || otp.length !== 6 || !accepted) return;
 
     setError(null);
     setSubmitting(true);
     try {
-      await completeRegistration(email.trim().toLowerCase(), otp);
+      await completeRegistration(email.trim().toLowerCase(), otp, acceptance);
     } catch (err) {
       setError(
         err instanceof ApiError
@@ -229,26 +234,7 @@ export function RegisterFlow({ onNavigate }: RegisterFlowProps) {
   };
 
   return (
-    <div className="flex flex-col">
-      <div className="mb-7 flex flex-col items-center text-center">
-        <BrandMark />
-
-        <div className="mt-5 flex items-center gap-1.5" aria-label={`Step ${step} of 3`}>
-          {[1, 2, 3].map((idx) => (
-            <span
-              key={idx}
-              className={`h-1 rounded-full transition-all duration-300 motion-reduce:transition-none ${
-                idx === step
-                  ? "w-7 bg-[#161618]"
-                  : idx < step
-                    ? "w-4 bg-[#161618]/50"
-                    : "w-4 bg-neutral-200"
-              }`}
-            />
-          ))}
-        </div>
-      </div>
-
+    <AuthLayout variant={step === 3 ? "verify" : "register"} step={step}>
       {error && (
         <div
           role="alert"
@@ -262,28 +248,23 @@ export function RegisterFlow({ onNavigate }: RegisterFlowProps) {
         <form
           key="reg-step-1"
           onSubmit={handleStep1Submit}
-          className="auth-step-enter space-y-6"
+          className="auth-step-enter"
           noValidate
         >
-          <div className="text-center">
-            <h1 className="text-[28px] font-bold tracking-tight text-neutral-950 sm:text-[32px]">
-              Create Identity
-            </h1>
-            <p className="mt-1.5 text-xs text-neutral-400 sm:text-[13px]">
-              Choose your unique username and display name
+          <div className="auth-heading">
+            <h1 id="auth-title">Create your account</h1>
+            <p className="auth-subtitle">
+              Choose how friends will find you.
             </p>
           </div>
 
-          <div className="space-y-5">
+          <div className="auth-fields">
             <div>
-              <label
-                htmlFor="reg-username"
-                className="block text-[11px] font-medium text-neutral-500"
-              >
+              <label htmlFor="reg-username" className="auth-label">
                 Username
               </label>
               <div className="relative">
-                <span className="pointer-events-none absolute inset-y-0 left-0 flex items-center text-base text-neutral-400 sm:text-[15px]">
+                <span className="pointer-events-none absolute inset-y-0 left-4 flex items-center text-base text-[#52756D] sm:text-[15px]">
                   @
                 </span>
                 <input
@@ -295,15 +276,15 @@ export function RegisterFlow({ onNavigate }: RegisterFlowProps) {
                   autoComplete="username"
                   autoFocus
                   maxLength={24}
-                  className={`w-full border-0 border-b bg-transparent py-2.5 pl-5 pr-8 text-base text-neutral-900 placeholder-neutral-400 transition-colors duration-200 focus:outline-none sm:text-[15px] motion-reduce:transition-none ${
+                  className={`auth-input ${
                     usernameStatus.state === "unavailable"
-                      ? "border-rose-400 focus:border-rose-600"
+                      ? "auth-invalid"
                       : usernameStatus.state === "available"
-                        ? "border-emerald-500 focus:border-emerald-600"
-                        : "border-neutral-300 focus:border-[#161618]"
+                        ? "auth-valid"
+                        : ""
                   }`}
                 />
-                <div className="absolute inset-y-0 right-0 flex items-center">
+                <div className="absolute inset-y-0 right-4 flex items-center">
                   {usernameStatus.state === "checking" && (
                     <span
                       aria-label="Checking username"
@@ -320,7 +301,7 @@ export function RegisterFlow({ onNavigate }: RegisterFlowProps) {
                       strokeWidth="2.4"
                       strokeLinecap="round"
                       strokeLinejoin="round"
-                      className="text-emerald-600"
+                      className="text-[#26756B]"
                       aria-label="Username available"
                     >
                       <polyline points="20 6 9 17 4 12" />
@@ -333,22 +314,19 @@ export function RegisterFlow({ onNavigate }: RegisterFlowProps) {
                   {usernameStatus.reason}
                 </p>
               ) : usernameStatus.state === "available" ? (
-                <p className="mt-1.5 text-xs text-emerald-600">
+                <p className="mt-1.5 text-xs text-[#26756B]">
                   Username is available
                 </p>
               ) : (
-                <p className="mt-1.5 text-[11px] text-neutral-400">
-                  Letters, numbers, underscores, and periods (3–24 chars)
+                <p className="auth-hint">
+                  Use 3–24 letters, numbers, underscores or periods.
                 </p>
               )}
             </div>
 
             <div>
-              <label
-                htmlFor="reg-display-name"
-                className="block text-[11px] font-medium text-neutral-500"
-              >
-                Display Name
+              <label htmlFor="reg-display-name" className="auth-label">
+                Display name
               </label>
               <input
                 id="reg-display-name"
@@ -359,7 +337,7 @@ export function RegisterFlow({ onNavigate }: RegisterFlowProps) {
                 autoComplete="name"
                 maxLength={50}
                 required
-                className="w-full border-0 border-b border-neutral-300 bg-transparent py-2.5 text-base text-neutral-900 placeholder-neutral-400 transition-colors duration-200 focus:border-[#161618] focus:outline-none sm:text-[15px] motion-reduce:transition-none"
+                className="auth-input"
               />
             </div>
           </div>
@@ -367,7 +345,7 @@ export function RegisterFlow({ onNavigate }: RegisterFlowProps) {
           <button
             type="submit"
             disabled={!isStep1Valid}
-            className="min-h-[46px] w-full rounded-full bg-[#161618] px-6 py-3.5 text-sm font-semibold text-white transition-colors duration-150 hover:bg-[#27272a] focus:outline-none focus:ring-4 focus:ring-neutral-900/15 disabled:cursor-not-allowed disabled:opacity-35 motion-reduce:transition-none"
+            className="auth-primary"
           >
             Continue
           </button>
@@ -378,24 +356,19 @@ export function RegisterFlow({ onNavigate }: RegisterFlowProps) {
         <form
           key="reg-step-2"
           onSubmit={handleStep2Submit}
-          className="auth-step-enter space-y-6"
+          className="auth-step-enter"
           noValidate
         >
-          <div className="text-center">
-            <h1 className="text-[28px] font-bold tracking-tight text-neutral-950 sm:text-[32px]">
-              Credentials
-            </h1>
-            <p className="mt-1.5 text-xs text-neutral-400 sm:text-[13px]">
-              Enter your email and set a strong password
+          <div className="auth-heading">
+            <h1 id="auth-title">Set up your login</h1>
+            <p className="auth-subtitle">
+              Add your email and choose a password.
             </p>
           </div>
 
-          <div className="space-y-5">
+          <div className="auth-fields">
             <div>
-              <label
-                htmlFor="reg-email"
-                className="block text-[11px] font-medium text-neutral-500"
-              >
+              <label htmlFor="reg-email" className="auth-label">
                 Email
               </label>
               <div className="relative">
@@ -404,18 +377,18 @@ export function RegisterFlow({ onNavigate }: RegisterFlowProps) {
                   type="email"
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
-                  placeholder="hello.alex@gmail.com"
+                  placeholder="name@example.com"
                   autoComplete="email"
                   autoFocus
                   required
-                  className={`w-full border-0 border-b bg-transparent py-2.5 pr-8 text-base text-neutral-900 placeholder-neutral-400 transition-colors duration-200 focus:outline-none sm:text-[15px] motion-reduce:transition-none ${
+                  className={`auth-input ${
                     emailStatus.state === "unavailable"
-                      ? "border-rose-400 focus:border-rose-600"
-                      : "border-neutral-300 focus:border-[#161618]"
+                      ? "auth-invalid"
+                      : ""
                   }`}
                 />
                 {emailStatus.state === "checking" && (
-                  <span className="absolute right-0 top-3 h-4 w-4 animate-spin rounded-full border-2 border-neutral-300 border-t-neutral-800" />
+                  <span className="absolute right-4 top-4 h-4 w-4 animate-spin rounded-full border-2 border-neutral-300 border-t-neutral-800" />
                 )}
               </div>
               {emailStatus.state === "unavailable" && (
@@ -426,10 +399,7 @@ export function RegisterFlow({ onNavigate }: RegisterFlowProps) {
             </div>
 
             <div>
-              <label
-                htmlFor="reg-password"
-                className="block text-[11px] font-medium text-neutral-500"
-              >
+              <label htmlFor="reg-password" className="auth-label">
                 Password
               </label>
               <PasswordInput
@@ -444,11 +414,8 @@ export function RegisterFlow({ onNavigate }: RegisterFlowProps) {
             </div>
 
             <div>
-              <label
-                htmlFor="reg-confirm-password"
-                className="block text-[11px] font-medium text-neutral-500"
-              >
-                Confirm Password
+              <label htmlFor="reg-confirm-password" className="auth-label">
+                Confirm password
               </label>
               <PasswordInput
                 id="reg-confirm-password"
@@ -473,7 +440,7 @@ export function RegisterFlow({ onNavigate }: RegisterFlowProps) {
             <button
               type="submit"
               disabled={!isStep2Valid || submitting}
-              className="flex min-h-[46px] w-full items-center justify-center gap-2 rounded-full bg-[#161618] px-6 py-3.5 text-sm font-semibold text-white transition-colors duration-150 hover:bg-[#27272a] focus:outline-none focus:ring-4 focus:ring-neutral-900/15 disabled:cursor-not-allowed disabled:opacity-35 motion-reduce:transition-none"
+              className="auth-primary"
             >
               {submitting ? (
                 <>
@@ -492,7 +459,7 @@ export function RegisterFlow({ onNavigate }: RegisterFlowProps) {
                 setError(null);
                 setStep(1);
               }}
-              className="flex min-h-[44px] w-full items-center justify-center rounded-full bg-[#f5f5f7] px-6 py-3 text-xs font-semibold text-neutral-700 transition-colors hover:bg-[#ebebf0]"
+              className="auth-secondary"
             >
               Back
             </button>
@@ -504,16 +471,14 @@ export function RegisterFlow({ onNavigate }: RegisterFlowProps) {
         <form
           key="reg-step-3"
           onSubmit={handleVerifyOtp}
-          className="auth-step-enter space-y-6"
+          className="auth-step-enter"
           noValidate
         >
-          <div className="text-center">
-            <h1 className="text-[28px] font-bold tracking-tight text-neutral-950 sm:text-[32px]">
-              Verify Email
-            </h1>
-            <p className="mt-1.5 text-xs text-neutral-400 sm:text-[13px]">
-              Code sent to{" "}
-              <span className="font-medium text-neutral-700">{email}</span>
+          <div className="auth-heading">
+            <h1 id="auth-title">Check your email</h1>
+            <p className="auth-subtitle">
+              Enter the six-digit code we sent to{" "}
+              <span className="auth-link">{email}</span>
             </p>
           </div>
 
@@ -527,10 +492,12 @@ export function RegisterFlow({ onNavigate }: RegisterFlowProps) {
             hasError={Boolean(error)}
           />
 
+          {controls}
+
           <button
             type="submit"
-            disabled={submitting || otp.length !== 6}
-            className="flex min-h-[46px] w-full items-center justify-center gap-2 rounded-full bg-[#161618] px-6 py-3.5 text-sm font-semibold text-white transition-colors duration-150 hover:bg-[#27272a] focus:outline-none focus:ring-4 focus:ring-neutral-900/15 disabled:cursor-not-allowed disabled:opacity-35 motion-reduce:transition-none"
+            disabled={submitting || otp.length !== 6 || !accepted}
+            className="auth-primary"
           >
             {submitting ? (
               <>
@@ -538,7 +505,7 @@ export function RegisterFlow({ onNavigate }: RegisterFlowProps) {
                 Verifying...
               </>
             ) : (
-              "Verify Email"
+              "Verify email"
             )}
           </button>
 
@@ -547,7 +514,7 @@ export function RegisterFlow({ onNavigate }: RegisterFlowProps) {
               type="button"
               disabled={cooldown > 0 || submitting}
               onClick={() => void handleResendOtp()}
-              className="font-semibold text-neutral-900 transition-colors hover:text-neutral-600 disabled:cursor-not-allowed disabled:text-neutral-400"
+              className="auth-link"
             >
               {cooldown > 0 ? `Resend in ${cooldown}s` : "Resend code"}
             </button>
@@ -560,7 +527,7 @@ export function RegisterFlow({ onNavigate }: RegisterFlowProps) {
                 setOtp("");
                 setStep(2);
               }}
-              className="font-medium text-neutral-400 transition-colors hover:text-neutral-900"
+              className="auth-link"
             >
               Change email
             </button>
@@ -568,16 +535,16 @@ export function RegisterFlow({ onNavigate }: RegisterFlowProps) {
         </form>
       )}
 
-      <p className="mt-10 text-center text-xs text-neutral-400">
+      <p className="auth-footer">
         Already have an account?{" "}
         <button
           type="button"
           onClick={() => onNavigate("/login")}
-          className="font-semibold text-neutral-900 transition-colors hover:text-neutral-600"
+          className="auth-link"
         >
-          Log In
+          Log in
         </button>
       </p>
-    </div>
+    </AuthLayout>
   );
 }

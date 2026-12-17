@@ -24,6 +24,7 @@ import {
   messages,
   users,
 } from "../db/schema";
+import { syncChatContacts } from "../services/chatContacts";
 import { requireAuth } from "../middleware/auth";
 import {
   canViewSetting,
@@ -263,6 +264,21 @@ async function buildConversationSummary(
     };
   });
 
+  const membersWithAvatars = await Promise.all(
+    memberRows.map(async (m) => {
+      const canSeeAvatar =
+        m.avatarBlobId &&
+        (await canViewSetting(viewerId, m.userId, "profile_photo"));
+      return {
+        userId: m.userId,
+        username: m.username,
+        displayName: m.displayName,
+        role: m.role,
+        avatarBlobId: canSeeAvatar ? m.avatarBlobId : null,
+      };
+    })
+  );
+
   return {
     id: conv.id,
     type: conv.type,
@@ -278,12 +294,7 @@ async function buildConversationSummary(
     },
     peer: peerData,
     group: groupData,
-    members: memberRows.map((m) => ({
-      userId: m.userId,
-      username: m.username,
-      displayName: m.displayName,
-      role: m.role,
-    })),
+    members: membersWithAvatars,
     lastMessage,
     unreadCount,
   };
@@ -364,7 +375,7 @@ conversationsRouter.post("/direct", async (req: Request, res: Response) => {
 
     const directKey = buildDirectKey(userId, target.id);
 
-    const convId = await db.transaction(async (tx) => {
+    const { convId, addedContact } = await withUserTx(userId, async (tx) => {
       const [existing] = await tx
         .select({ id: conversations.id })
         .from(conversations)
@@ -409,9 +420,11 @@ conversationsRouter.post("/direct", async (req: Request, res: Response) => {
           set: { leftAt: null },
         });
 
-      return id;
+      const addedContact = await syncChatContacts(tx, userId, id);
+      return { convId: id, addedContact };
     });
 
+    if (addedContact) getSocketServer()?.to(`user:${userId}`).emit("contacts_updated");
     const summary = await buildConversationSummary(userId, convId);
     void notifyConversationMembers(convId, userId);
 
@@ -895,6 +908,52 @@ conversationsRouter.post(
     } catch (err) {
       console.error("Create invite link error:", err);
       res.status(500).json({ error: "Unable to generate invite" });
+    }
+  }
+);
+
+conversationsRouter.post(
+  "/:id/read",
+  async (req: Request, res: Response) => {
+    const { userId } = req.auth!;
+    const parsedId = z.string().uuid().safeParse(req.params.id);
+    if (!parsedId.success) {
+      res.status(400).json({ error: "Invalid conversation ID" });
+      return;
+    }
+
+    try {
+      const now = new Date();
+      await withUserTx(userId, async (tx) => {
+        const convMsgs = await tx
+          .select({ id: messages.id })
+          .from(messages)
+          .where(eq(messages.conversationId, parsedId.data));
+
+        if (convMsgs.length === 0) return;
+
+        await tx
+          .update(messageRecipients)
+          .set({
+            deliveredAt: sql`COALESCE(${messageRecipients.deliveredAt}, ${now})`,
+            readAt: now,
+          })
+          .where(
+            and(
+              eq(messageRecipients.recipientId, userId),
+              isNull(messageRecipients.readAt),
+              inArray(
+                messageRecipients.messageId,
+                convMsgs.map((m) => m.id)
+              )
+            )
+          );
+      });
+
+      res.status(200).json({ ok: true });
+    } catch (err) {
+      console.error("Mark conversation read error:", err);
+      res.status(500).json({ error: "Unable to mark conversation read" });
     }
   }
 );

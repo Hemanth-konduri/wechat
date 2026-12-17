@@ -1,3 +1,5 @@
+import { useChatTheme } from "../../themes/ThemeProvider";
+import { Palette } from "lucide-react";
 import {
   Activity,
   Ban,
@@ -109,6 +111,7 @@ export function SettingsPanel({
   onOpenProfile,
   onLogout,
 }: SettingsPanelProps) {
+  const themes=useChatTheme();
   const { resetDeviceKeys } = useAuth();
   const [route, setRoute] = useState<SettingsRoute>({ view: "main" });
   const [privacy, setPrivacy] = useState<PrivacySettingsData | null>(null);
@@ -121,6 +124,7 @@ export function SettingsPanel({
     null
   );
   const [saving, setSaving] = useState(false);
+  const [loadingSubView, setLoadingSubView] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
 
@@ -154,13 +158,17 @@ export function SettingsPanel({
   useEffect(() => {
     if (isPreview) return;
     if (route.view === "devices") {
+      setLoadingSubView(true);
       fetchActiveSessions()
         .then((res) => setSessions(res.sessions))
-        .catch(() => undefined);
+        .catch(() => undefined)
+        .finally(() => setLoadingSubView(false));
     } else if (route.view === "activity") {
+      setLoadingSubView(true);
       fetchMyAnalytics(30)
         .then((res) => setAnalytics(res))
-        .catch(() => undefined);
+        .catch(() => undefined)
+        .finally(() => setLoadingSubView(false));
     }
   }, [isPreview, route.view]);
 
@@ -185,11 +193,13 @@ export function SettingsPanel({
         readReceipts: next.readReceipts,
         typingIndicator: next.typingIndicator,
         defaultDisappearSec: next.defaultDisappearSec,
-        analyticsEnabled: next.analyticsEnabled,
+        analyticsEnabled: patch.analyticsEnabled,
       });
       setPrivacy(res.privacy);
+      if(patch.analyticsEnabled!==undefined) window.dispatchEvent(new Event("analytics-choice"));
       setMessage("Saved.");
     } catch (err) {
+      setPrivacy(privacy);
       setError(err instanceof ApiError ? err.message : "Unable to save");
     } finally {
       setSaving(false);
@@ -262,11 +272,11 @@ export function SettingsPanel({
           setRoute(backTo);
         }}
         aria-label="Back"
-        className="flex h-9 w-9 items-center justify-center rounded-full text-[#60606A] transition hover:bg-[#F5F5F7] hover:text-[#1D1D22]"
+        className="flex h-9 w-9 items-center justify-center rounded-full text-[#496762] transition hover:bg-[#F2F6F3] hover:text-[#203C39]"
       >
         <ChevronLeft className="h-5 w-5" />
       </button>
-      <h2 className="text-[20px] font-semibold text-[#1D1D22]">{title}</h2>
+      <h2 className="text-[20px] font-semibold text-[#203C39]">{title}</h2>
     </div>
   );
 
@@ -277,7 +287,7 @@ export function SettingsPanel({
       <div className="flex h-full flex-col bg-white">
         {renderSubHeader(route.label, { view: "privacy" })}
         <div className="flex-1 space-y-2 overflow-y-auto px-5 py-2 thin-scroll">
-          <p className="pb-2 text-[12.5px] text-[#85858F]">
+          <p className="pb-2 text-[12.5px] text-[#6D807C]">
             Who can see my {route.label.toLowerCase()}
           </p>
           {VISIBILITY_OPTIONS.map((opt) => (
@@ -290,13 +300,13 @@ export function SettingsPanel({
               }
               className={`flex w-full items-center justify-between rounded-xl border px-4 py-3 text-left text-[14px] font-medium transition ${
                 currentValue === opt.value
-                  ? "border-[#8B5CF6]/40 bg-[#F1EBFF] text-[#7C4DFF]"
-                  : "border-[#ECECEF] bg-white text-[#1D1D22] hover:bg-[#F5F5F7]"
+                  ? "border-[#26756B]/40 bg-[#DDF1E9] text-[#1A655C]"
+                  : "border-[#E7EDE9] bg-white text-[#203C39] hover:bg-[#F2F6F3]"
               }`}
             >
               <span>{opt.label}</span>
               {currentValue === opt.value && (
-                <span className="h-2.5 w-2.5 rounded-full bg-[#8B5CF6]" />
+                <span className="h-2.5 w-2.5 rounded-full bg-[#26756B]" />
               )}
             </button>
           ))}
@@ -323,13 +333,13 @@ export function SettingsPanel({
                     label: item.label,
                   })
                 }
-                className="flex w-full items-center justify-between rounded-xl px-3.5 py-3 text-left transition hover:bg-[#F5F5F7]"
+                className="flex w-full items-center justify-between rounded-xl px-3.5 py-3 text-left transition hover:bg-[#F2F6F3]"
               >
                 <div>
-                  <p className="text-[14.5px] font-medium text-[#1D1D22]">
+                  <p className="text-[14.5px] font-medium text-[#203C39]">
                     {item.label}
                   </p>
-                  <p className="text-[12px] capitalize text-[#85858F]">
+                  <p className="text-[12px] capitalize text-[#6D807C]">
                     {privacy?.[item.key] ?? "everyone"}
                   </p>
                 </div>
@@ -338,13 +348,13 @@ export function SettingsPanel({
             ))}
           </div>
 
-          <div className="border-t border-[#ECECEF] pt-3 space-y-1 px-2">
+          <div className="border-t border-[#E7EDE9] pt-3 space-y-1 px-2">
             <label className="flex items-center justify-between rounded-xl px-2 py-2.5">
               <div>
-                <p className="text-[14px] font-medium text-[#1D1D22]">
+                <p className="text-[14px] font-medium text-[#203C39]">
                   Read receipts
                 </p>
-                <p className="text-[12px] text-[#85858F]">
+                <p className="text-[12px] text-[#6D807C]">
                   Let others see when you read messages
                 </p>
               </div>
@@ -356,16 +366,16 @@ export function SettingsPanel({
                     readReceipts: e.target.checked,
                   })
                 }
-                className="h-4 w-4 accent-[#8B5CF6]"
+                className="h-4 w-4 accent-[#26756B]"
               />
             </label>
 
             <label className="flex items-center justify-between rounded-xl px-2 py-2.5">
               <div>
-                <p className="text-[14px] font-medium text-[#1D1D22]">
+                <p className="text-[14px] font-medium text-[#203C39]">
                   Typing indicators
                 </p>
-                <p className="text-[12px] text-[#85858F]">
+                <p className="text-[12px] text-[#6D807C]">
                   Show when you are typing
                 </p>
               </div>
@@ -377,9 +387,19 @@ export function SettingsPanel({
                     typingIndicator: e.target.checked,
                   })
                 }
-                className="h-4 w-4 accent-[#8B5CF6]"
+                className="h-4 w-4 accent-[#26756B]"
               />
             </label>
+            <label className="flex items-center justify-between gap-3 px-2 py-3 text-sm">
+              <span>Optional activity analytics<small className="block text-xs text-[#526c64]">Count messages, media, stories and active time for your activity summary.</small></span>
+              <input type="checkbox" className="h-4 w-4 shrink-0 accent-[#26756B]" checked={privacy?.analyticsEnabled ?? false}
+                disabled={!privacy || saving || isPreview} onChange={e=>void handleUpdatePrivacyField({analyticsEnabled:e.target.checked})}/>
+            </label>
+            <div className="grid gap-3 p-2 text-sm font-bold text-[#20665c]">
+              <a href="/privacy">Privacy Policy and cookies</a>
+              <a href="/terms">Terms and Conditions</a>
+              <a href="/data-request">Privacy requests and account deletion</a>
+            </div>
           </div>
         </div>
       </div>
@@ -392,11 +412,11 @@ export function SettingsPanel({
       <div className="flex h-full flex-col bg-white">
         {renderSubHeader("Security & Verification", { view: "main" })}
         <div className="flex-1 space-y-4 overflow-y-auto px-5 pb-6 thin-scroll">
-          <div className="rounded-2xl bg-[#F5F5F7] p-4">
-            <p className="text-[12px] font-medium text-[#85858F]">
+          <div className="rounded-2xl bg-[#F2F6F3] p-4">
+            <p className="text-[12px] font-medium text-[#6D807C]">
               Device Verification Code
             </p>
-            <p className="mt-1 break-all font-mono text-[12px] font-semibold text-[#1D1D22]">
+            <p className="mt-1 break-all font-mono text-[12px] font-semibold text-[#203C39]">
               {e2eeStatus.state === "ready"
                 ? e2eeStatus.fingerprint
                 : "Loading..."}
@@ -404,7 +424,7 @@ export function SettingsPanel({
           </div>
 
           <form onSubmit={handleSafetyLookup} className="space-y-2.5">
-            <label className="block text-[12.5px] font-medium text-[#60606A]">
+            <label className="block text-[12.5px] font-medium text-[#496762]">
               Verify contact
             </label>
             <div className="flex gap-2">
@@ -413,11 +433,11 @@ export function SettingsPanel({
                 value={lookupUsername}
                 onChange={(e) => setLookupUsername(e.target.value)}
                 placeholder="@username"
-                className="h-[42px] flex-1 rounded-xl bg-[#F5F5F7] px-3.5 text-[13.5px] focus:outline-none"
+                className="h-[42px] flex-1 rounded-xl bg-[#F2F6F3] px-3.5 text-[13.5px] focus:outline-none"
               />
               <button
                 type="submit"
-                className="rounded-xl bg-[#8B5CF6] px-4 text-[13px] font-medium text-white hover:bg-[#7C4DFF]"
+                className="rounded-xl bg-[#26756B] px-4 text-[13px] font-medium text-white hover:bg-[#1A655C]"
               >
                 Verify
               </button>
@@ -431,11 +451,11 @@ export function SettingsPanel({
           )}
 
           {lookupResult && sharedSafetyNumber && (
-            <div className="rounded-2xl border border-[#8B5CF6]/30 bg-[#F1EBFF]/60 p-4">
-              <p className="text-[13px] font-semibold text-[#1D1D22]">
+            <div className="rounded-2xl border border-[#26756B]/30 bg-[#DDF1E9]/60 p-4">
+              <p className="text-[13px] font-semibold text-[#203C39]">
                 Verification Code with @{lookupResult.username}
               </p>
-              <p className="mt-2 font-mono text-[13px] tracking-wider text-[#7C4DFF]">
+              <p className="mt-2 font-mono text-[13px] tracking-wider text-[#1A655C]">
                 {sharedSafetyNumber}
               </p>
             </div>
@@ -461,12 +481,12 @@ export function SettingsPanel({
       <div className="flex h-full flex-col bg-white">
         {renderSubHeader("Notifications & Chats", { view: "main" })}
         <div className="flex-1 space-y-3 overflow-y-auto px-5 py-2 thin-scroll">
-          <label className="flex items-center justify-between rounded-2xl border border-[#ECECEF] p-4">
+          <label className="flex items-center justify-between rounded-2xl border border-[#E7EDE9] p-4">
             <div>
-              <p className="text-[14px] font-medium text-[#1D1D22]">
+              <p className="text-[14px] font-medium text-[#203C39]">
                 Enter to send
               </p>
-              <p className="text-[12px] text-[#85858F]">
+              <p className="text-[12px] text-[#6D807C]">
                 Press Enter key to send messages
               </p>
             </div>
@@ -474,11 +494,11 @@ export function SettingsPanel({
               type="checkbox"
               checked={preferences?.enterToSend ?? true}
               onChange={(e) => void handleToggleEnterToSend(e.target.checked)}
-              className="h-4 w-4 accent-[#8B5CF6]"
+              className="h-4 w-4 accent-[#26756B]"
             />
           </label>
           {message && (
-            <p className="text-xs font-medium text-[#7C4DFF]">{message}</p>
+            <p className="text-xs font-medium text-[#1A655C]">{message}</p>
           )}
         </div>
       </div>
@@ -491,21 +511,30 @@ export function SettingsPanel({
       <div className="flex h-full flex-col bg-white">
         {renderSubHeader("Linked Devices", { view: "main" })}
         <div className="flex-1 space-y-2.5 overflow-y-auto px-5 pb-6 thin-scroll">
-          {sessions.length === 0 ? (
-            <p className="py-8 text-center text-[13px] text-[#85858F]">
+          {loadingSubView ? (
+            <div className="space-y-2.5">
+              {[0, 1, 2].map((i) => (
+                <div
+                  key={i}
+                  className="h-16 animate-pulse rounded-2xl bg-[#F2F6F3]"
+                />
+              ))}
+            </div>
+          ) : sessions.length === 0 ? (
+            <p className="py-8 text-center text-[13px] text-[#6D807C]">
               No active sessions found.
             </p>
           ) : (
             sessions.map((s) => (
               <div
                 key={s.id}
-                className="flex items-center justify-between gap-3 rounded-2xl border border-[#ECECEF] p-3.5"
+                className="flex items-center justify-between gap-3 rounded-2xl border border-[#E7EDE9] p-3.5"
               >
                 <div className="min-w-0">
-                  <p className="truncate text-[13.5px] font-semibold text-[#1D1D22]">
+                  <p className="truncate text-[13.5px] font-semibold text-[#203C39]">
                     {s.deviceLabel}
                   </p>
-                  <p className="text-[11.5px] text-[#85858F]">
+                  <p className="text-[11.5px] text-[#6D807C]">
                     {s.isCurrent ? "Current session" : "Active session"}
                   </p>
                 </div>
@@ -513,7 +542,7 @@ export function SettingsPanel({
                   type="button"
                   onClick={() => void handleRevokeSession(s.id)}
                   aria-label="Revoke session"
-                  className="rounded-full p-2 text-[#85858F] hover:bg-rose-50 hover:text-rose-600"
+                  className="rounded-full p-2 text-[#6D807C] hover:bg-rose-50 hover:text-rose-600"
                 >
                   <Trash2 className="h-4 w-4" />
                 </button>
@@ -531,37 +560,46 @@ export function SettingsPanel({
       <div className="flex h-full flex-col bg-white">
         {renderSubHeader("Activity", { view: "main" })}
         <div className="flex-1 space-y-3 overflow-y-auto px-5 pb-6 thin-scroll">
-          {analytics ? (
+          {loadingSubView ? (
             <div className="grid grid-cols-2 gap-3">
-              <div className="rounded-2xl bg-[#F5F5F7] p-3.5">
-                <p className="text-[11.5px] text-[#85858F]">Messages Sent</p>
-                <p className="mt-1 text-[18px] font-semibold text-[#1D1D22]">
+              {[0, 1, 2, 3].map((i) => (
+                <div
+                  key={i}
+                  className="h-20 animate-pulse rounded-2xl bg-[#F2F6F3]"
+                />
+              ))}
+            </div>
+          ) : analytics ? (
+            <div className="grid grid-cols-2 gap-3">
+              <div className="rounded-2xl bg-[#F2F6F3] p-3.5">
+                <p className="text-[11.5px] text-[#6D807C]">Messages Sent</p>
+                <p className="mt-1 text-[18px] font-semibold text-[#203C39]">
                   {analytics.totals.messagesSent}
                 </p>
               </div>
-              <div className="rounded-2xl bg-[#F5F5F7] p-3.5">
-                <p className="text-[11.5px] text-[#85858F]">
+              <div className="rounded-2xl bg-[#F2F6F3] p-3.5">
+                <p className="text-[11.5px] text-[#6D807C]">
                   Messages Received
                 </p>
-                <p className="mt-1 text-[18px] font-semibold text-[#1D1D22]">
+                <p className="mt-1 text-[18px] font-semibold text-[#203C39]">
                   {analytics.totals.messagesReceived}
                 </p>
               </div>
-              <div className="rounded-2xl bg-[#F5F5F7] p-3.5">
-                <p className="text-[11.5px] text-[#85858F]">Media Shared</p>
-                <p className="mt-1 text-[18px] font-semibold text-[#1D1D22]">
+              <div className="rounded-2xl bg-[#F2F6F3] p-3.5">
+                <p className="text-[11.5px] text-[#6D807C]">Media Shared</p>
+                <p className="mt-1 text-[18px] font-semibold text-[#203C39]">
                   {analytics.totals.mediaSent}
                 </p>
               </div>
-              <div className="rounded-2xl bg-[#F5F5F7] p-3.5">
-                <p className="text-[11.5px] text-[#85858F]">Stories Posted</p>
-                <p className="mt-1 text-[18px] font-semibold text-[#1D1D22]">
+              <div className="rounded-2xl bg-[#F2F6F3] p-3.5">
+                <p className="text-[11.5px] text-[#6D807C]">Stories Posted</p>
+                <p className="mt-1 text-[18px] font-semibold text-[#203C39]">
                   {analytics.totals.storiesPosted}
                 </p>
               </div>
             </div>
           ) : (
-            <p className="py-8 text-center text-[13px] text-[#85858F]">
+            <p className="py-8 text-center text-[13px] text-[#6D807C]">
               No activity data available.
             </p>
           )}
@@ -577,27 +615,27 @@ export function SettingsPanel({
         {renderSubHeader("Blocked Users", { view: "main" })}
         <div className="flex-1 space-y-2 overflow-y-auto px-5 pb-6 thin-scroll">
           {blockedUsers.length === 0 ? (
-            <p className="py-8 text-center text-[13px] text-[#85858F]">
+            <p className="py-8 text-center text-[13px] text-[#6D807C]">
               No blocked users.
             </p>
           ) : (
             blockedUsers.map((u) => (
               <div
                 key={u.userId}
-                className="flex items-center justify-between gap-3 rounded-xl border border-[#ECECEF] p-3"
+                className="flex items-center justify-between gap-3 rounded-xl border border-[#E7EDE9] p-3"
               >
                 <div className="min-w-0">
-                  <p className="truncate text-[14px] font-semibold text-[#1D1D22]">
+                  <p className="truncate text-[14px] font-semibold text-[#203C39]">
                     {u.displayName}
                   </p>
-                  <p className="truncate text-[12px] text-[#85858F]">
+                  <p className="truncate text-[12px] text-[#6D807C]">
                     @{u.username}
                   </p>
                 </div>
                 <button
                   type="button"
                   onClick={() => void handleUnblock(u.userId)}
-                  className="rounded-full bg-[#F5F5F7] px-3 py-1.5 text-[12px] font-medium text-[#1D1D22] hover:bg-[#EAEAEF]"
+                  className="rounded-full bg-[#F2F6F3] px-3 py-1.5 text-[12px] font-medium text-[#203C39] hover:bg-[#EAEAEF]"
                 >
                   Unblock
                 </button>
@@ -619,34 +657,45 @@ export function SettingsPanel({
         )}
         <div className="flex-1 space-y-3 overflow-y-auto px-5 pb-6 thin-scroll">
           {route.view === "account" ? (
-            <div className="space-y-3 rounded-2xl bg-[#F5F5F7] p-4 text-[13.5px]">
+            <div className="space-y-3 rounded-2xl bg-[#F2F6F3] p-4 text-[13.5px]">
               <div className="flex justify-between">
-                <span className="text-[#85858F]">Username</span>
-                <span className="font-medium text-[#1D1D22]">
+                <span className="text-[#6D807C]">Username</span>
+                <span className="font-medium text-[#203C39]">
                   @{currentUser.username}
                 </span>
               </div>
               <div className="flex justify-between">
-                <span className="text-[#85858F]">Email</span>
-                <span className="font-medium text-[#1D1D22]">
+                <span className="text-[#6D807C]">Email</span>
+                <span className="font-medium text-[#203C39]">
                   {currentUser.email}
                 </span>
               </div>
               <button
                 type="button"
                 onClick={onOpenProfile}
-                className="mt-2 w-full rounded-full bg-[#8B5CF6] py-2 text-[13px] font-semibold text-white hover:bg-[#7C4DFF]"
+                className="mt-2 w-full rounded-full bg-[#26756B] py-2 text-[13px] font-semibold text-white hover:bg-[#1A655C]"
               >
                 Edit Profile
               </button>
             </div>
           ) : (
-            <div className="space-y-2 rounded-2xl bg-[#F5F5F7] p-4 text-[13.5px] text-[#60606A]">
-              <p className="font-semibold text-[#1D1D22]">WeChat Web</p>
+            <div className="space-y-3 rounded-2xl bg-[#F2F6F3] p-4 text-[13.5px] text-[#496762]">
+              <p className="font-semibold text-[#203C39]">Breev Web</p>
               <p>
                 Your messages, media, and stories are private and securely
                 protected on your device.
               </p>
+              <div className="grid gap-1.5 border-t border-[#DCE6DF] pt-2.5 text-[13px] font-medium text-[#1A655C]">
+                <a href="/privacy" className="hover:underline">Privacy Policy and cookies</a>
+                <a href="/terms" className="hover:underline">Terms and Conditions</a>
+                <a href="/data-request" className="hover:underline">Privacy requests &amp; account deletion</a>
+                <a
+                  href={`mailto:${import.meta.env.VITE_PRIVACY_EMAIL || "kondurihemanth62@gmail.com"}`}
+                  className="hover:underline"
+                >
+                  Contact privacy &amp; support team
+                </a>
+              </div>
             </div>
           )}
         </div>
@@ -714,7 +763,7 @@ export function SettingsPanel({
   return (
     <div className="flex h-full flex-col bg-white">
       <div className="px-5 pb-3 pt-5">
-        <h2 className="text-[23px] font-semibold tracking-tight text-[#1D1D22]">
+        <h2 className="text-[23px] font-semibold tracking-tight text-[#203C39]">
           Settings
         </h2>
       </div>
@@ -724,7 +773,7 @@ export function SettingsPanel({
         <button
           type="button"
           onClick={onOpenProfile}
-          className="mb-3 flex w-full items-center gap-3.5 rounded-2xl p-3 text-left transition hover:bg-[#F5F5F7]"
+          className="mb-3 flex w-full items-center gap-3.5 rounded-2xl p-3 text-left transition hover:bg-[#F2F6F3]"
         >
           <UserAvatar
             seed={currentUser.id}
@@ -735,34 +784,39 @@ export function SettingsPanel({
             statusBorderClass="border-white"
           />
           <div className="min-w-0 flex-1">
-            <p className="truncate text-[16px] font-semibold text-[#1D1D22]">
+            <p className="truncate text-[16px] font-semibold text-[#203C39]">
               {currentUser.displayName}
             </p>
-            <p className="truncate text-[13px] text-[#85858F]">
+            <p className="truncate text-[13px] text-[#6D807C]">
               {currentUser.about || `@${currentUser.username}`}
             </p>
           </div>
-          <KeyRound className="h-4 w-4 shrink-0 text-[#8B5CF6]" />
+          <KeyRound className="h-4 w-4 shrink-0 text-[#26756B]" />
         </button>
 
-        <div className="mb-2 h-px bg-[#ECECEF]" />
+        <div className="mb-2 h-px bg-[#E7EDE9]" />
 
+        <button type="button" onClick={()=>themes.open(false)} className="flex w-full items-center gap-3.5 rounded-xl px-3 py-3 text-left hover:bg-[#F2F6F3]">
+          <span className="grid h-9 w-9 place-items-center rounded-full bg-[#ffebd4] text-[#a65b37]"><Palette size={19}/></span>
+          <span className="flex-1 text-sm font-semibold text-[#203C39]">Appearance<small className="block font-normal text-[#6D807C]">Chat themes, wallpapers and motion</small></span>
+          <ChevronRight size={16}/>
+        </button>
         <ul className="space-y-0.5">
           {menuItems.map((item) => (
             <li key={item.id}>
               <button
                 type="button"
                 onClick={() => setRoute({ view: item.id } as SettingsRoute)}
-                className="flex w-full items-center gap-3.5 rounded-xl px-3 py-3 text-left transition hover:bg-[#F5F5F7]"
+                className="flex w-full items-center gap-3.5 rounded-xl px-3 py-3 text-left transition hover:bg-[#F2F6F3]"
               >
-                <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[#F5F5F7] text-[#60606A]">
+                <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[#F2F6F3] text-[#496762]">
                   {item.icon}
                 </span>
                 <div className="min-w-0 flex-1">
-                  <p className="text-[14.5px] font-medium text-[#1D1D22]">
+                  <p className="text-[14.5px] font-medium text-[#203C39]">
                     {item.label}
                   </p>
-                  <p className="truncate text-[12px] text-[#85858F]">
+                  <p className="truncate text-[12px] text-[#6D807C]">
                     {item.subtitle}
                   </p>
                 </div>
@@ -772,7 +826,7 @@ export function SettingsPanel({
           ))}
         </ul>
 
-        <div className="mt-3 border-t border-[#ECECEF] pt-3">
+        <div className="mt-3 border-t border-[#E7EDE9] pt-3">
           <button
             type="button"
             onClick={onLogout}

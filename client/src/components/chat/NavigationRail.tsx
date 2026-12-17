@@ -1,6 +1,6 @@
 import {
-  CircleDot,
-  MessageSquare,
+  Orbit,
+  MessageCircleMore,
   Radio,
   Settings,
   SquarePen,
@@ -20,6 +20,14 @@ export type NavigationSection =
   | "profile"
   | "new_chat";
 
+export interface RailContactStory {
+  authorId: string;
+  authorDisplayName: string;
+  avatarBlobId?: string | null;
+  avatarUrl?: string | null;
+  hasUnseen: boolean;
+}
+
 interface NavigationRailProps {
   currentUser: AuthUser;
   currentUserAvatarUrl?: string | null;
@@ -27,7 +35,10 @@ interface NavigationRailProps {
   activeNav: NavigationSection;
   totalUnreadCount: number;
   hasUnseenStories: boolean;
+  contactStories?: RailContactStory[];
+  activeStoryAuthorId?: string | null;
   onSelectNav: (section: NavigationSection) => void;
+  onSelectContactStory?: (authorId: string) => void;
 }
 
 function RailTooltipButton({
@@ -53,23 +64,23 @@ function RailTooltipButton({
         aria-label={label}
         aria-current={active ? "page" : undefined}
         title={label}
-        className={`relative flex h-11 w-11 items-center justify-center rounded-full transition duration-150 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#8B5CF6]/50 ${
+        className={`rail-action relative flex h-11 w-11 items-center justify-center rounded-full transition duration-150 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#26756B]/50 ${
           active
-            ? "bg-[#F1EBFF] text-[#7C4DFF]"
-            : "text-[#6E6E78] hover:bg-[#EAEAEE] hover:text-[#1D1D22]"
+            ? "bg-[#DDF1E9] text-[#1A655C]"
+            : "text-[#526B67] hover:bg-[#EAEAEE] hover:text-[#203C39]"
         }`}
       >
         {children}
         {badgeCount > 0 ? (
-          <span className="absolute right-0.5 top-0.5 flex h-[18px] min-w-[18px] items-center justify-center rounded-full bg-[#8B5CF6] px-1 text-[10px] font-bold text-white ring-2 ring-[#F5F5F7]">
+          <span className="rail-count absolute right-0.5 top-0.5 flex h-[18px] min-w-[18px] items-center justify-center rounded-full bg-[#26756B] px-1 text-[10px] font-bold text-white ring-2 ring-[#F2F6F3]">
             {badgeCount > 99 ? "99+" : badgeCount}
           </span>
         ) : badge ? (
-          <span className="absolute right-2 top-2 h-2 w-2 rounded-full bg-[#8B5CF6] ring-2 ring-[#F5F5F7]" />
+          <span className="absolute right-2 top-2 h-2 w-2 rounded-full bg-[#26756B] ring-2 ring-[#F2F6F3]" />
         ) : null}
       </button>
 
-      <span className="pointer-events-none absolute left-[58px] z-50 whitespace-nowrap rounded-lg bg-[#1D1D22] px-2.5 py-1 text-[11.5px] font-medium text-white opacity-0 shadow-sm transition-opacity duration-150 group-hover:opacity-100">
+      <span className="pointer-events-none absolute left-[58px] z-50 whitespace-nowrap rounded-lg bg-[#203C39] px-2.5 py-1 text-[11.5px] font-medium text-white opacity-0 shadow-sm transition-opacity duration-150 group-hover:opacity-100">
         {label}
       </span>
     </div>
@@ -83,36 +94,26 @@ export function NavigationRail({
   activeNav,
   totalUnreadCount,
   hasUnseenStories,
+  contactStories = [],
+  activeStoryAuthorId = null,
   onSelectNav,
+  onSelectContactStory,
 }: NavigationRailProps) {
   return (
     <nav
       aria-label="Primary navigation"
-      className="navigation-rail hidden w-[76px] justify-between py-3.5 md:flex"
+      className="navigation-rail justify-between py-5"
     >
       {/* Top section: logo + primary navigation */}
       <div className="flex flex-col items-center gap-2">
         <button
           type="button"
           onClick={() => onSelectNav("chats")}
-          aria-label="WeChat"
-          title="WeChat"
-          className="mb-1.5 flex h-11 w-11 items-center justify-center rounded-2xl bg-[#8B5CF6] text-white transition duration-150 hover:bg-[#7C4DFF]"
+          aria-label="Breev"
+          title="Breev"
+          className="brand-sun mb-3 grid h-12 w-12 place-items-center"
         >
-          <svg
-            width="20"
-            height="20"
-            viewBox="0 0 24 24"
-            fill="none"
-            aria-hidden="true"
-          >
-            <path
-              d="M4 6.5C4 5.12 5.12 4 6.5 4h11C18.88 4 20 5.12 20 6.5v8c0 1.38-1.12 2.5-2.5 2.5H10l-4.5 3.5V17H6.5C5.12 17 4 15.88 4 14.5v-8Z"
-              stroke="currentColor"
-              strokeWidth="2.1"
-              strokeLinejoin="round"
-            />
-          </svg>
+          <img src="/sunny.svg" alt="" width="48" height="48" />
         </button>
 
         <RailTooltipButton
@@ -121,7 +122,7 @@ export function NavigationRail({
           badgeCount={totalUnreadCount}
           onClick={() => onSelectNav("chats")}
         >
-          <MessageSquare className="h-[22px] w-[22px]" strokeWidth={1.85} />
+          <MessageCircleMore className="h-[22px] w-[22px]" strokeWidth={1.85} />
         </RailTooltipButton>
 
         <RailTooltipButton
@@ -154,10 +155,57 @@ export function NavigationRail({
           badge={hasUnseenStories}
           onClick={() => onSelectNav("stories")}
         >
-          <CircleDot className="h-[22px] w-[22px]" strokeWidth={1.85} />
+          <Orbit className="h-[22px] w-[22px]" strokeWidth={1.85} />
         </RailTooltipButton>
+      </div>
 
-        <div className="my-1.5 h-px w-8 bg-[#E4E4EA]" />
+      {/* Contact Stories directly below Stories icon */}
+      <div className="my-2 flex w-full flex-1 flex-col items-center gap-3 overflow-y-auto overflow-x-hidden py-1 thin-scroll">
+        {contactStories.length > 0 && (
+          <>
+            <div className="h-px w-8 shrink-0 bg-[#E4E4EA]" />
+            {contactStories.map((cs) => {
+              const label = cs.authorId === currentUser.id ? "My Story" : `${cs.authorDisplayName}'s story`;
+              const isSelected = activeStoryAuthorId === cs.authorId;
+              return (
+                <div
+                  key={cs.authorId}
+                  className="group relative flex items-center justify-center"
+                >
+                  <button
+                    type="button"
+                    onClick={() => onSelectContactStory?.(cs.authorId)}
+                    aria-label={label}
+                    title={label}
+                    className="rounded-full transition duration-150 hover:scale-105 focus:outline-none"
+                  >
+                    <UserAvatar
+                      seed={cs.authorId}
+                      name={cs.authorDisplayName}
+                      avatarBlobId={cs.avatarBlobId}
+                      avatarUrl={cs.avatarUrl}
+                      size="md"
+                      storyRing={
+                        isSelected
+                          ? "active"
+                          : cs.hasUnseen
+                            ? "unseen"
+                            : "viewed"
+                      }
+                      ringOffsetClass="ring-offset-[#F2F6F3]"
+                      statusBorderClass="border-[#F2F6F3]"
+                    />
+                  </button>
+                  <span className="pointer-events-none absolute left-[58px] z-50 whitespace-nowrap rounded-lg bg-[#203C39] px-2.5 py-1 text-[11.5px] font-medium text-white opacity-0 shadow-sm transition-opacity duration-150 group-hover:opacity-100">
+                    {cs.authorDisplayName}
+                  </span>
+                </div>
+              );
+            })}
+          </>
+        )}
+
+        <div className="my-1 h-px w-8 shrink-0 bg-[#E4E4EA]" />
 
         <RailTooltipButton
           label="New chat"
@@ -185,9 +233,9 @@ export function NavigationRail({
             aria-label="Profile"
             aria-current={activeNav === "profile" ? "page" : undefined}
             title={currentUser.displayName}
-            className={`flex h-11 w-11 items-center justify-center rounded-full transition duration-150 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#8B5CF6]/50 ${
+            className={`flex h-11 w-11 items-center justify-center rounded-full transition duration-150 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#26756B]/50 ${
               activeNav === "profile"
-                ? "bg-[#F1EBFF] ring-2 ring-[#8B5CF6]"
+                ? "bg-[#DDF1E9] ring-2 ring-[#26756B]"
                 : "hover:bg-[#EAEAEE]"
             }`}
           >
@@ -198,11 +246,11 @@ export function NavigationRail({
               avatarUrl={currentUserAvatarUrl}
               size="md"
               isOnline={isSocketConnected}
-              statusBorderClass="border-[#F5F5F7]"
+              statusBorderClass="border-[#F2F6F3]"
             />
           </button>
 
-          <span className="pointer-events-none absolute left-[58px] z-50 whitespace-nowrap rounded-lg bg-[#1D1D22] px-2.5 py-1 text-[11.5px] font-medium text-white opacity-0 shadow-sm transition-opacity duration-150 group-hover:opacity-100">
+          <span className="pointer-events-none absolute left-[58px] z-50 whitespace-nowrap rounded-lg bg-[#203C39] px-2.5 py-1 text-[11.5px] font-medium text-white opacity-0 shadow-sm transition-opacity duration-150 group-hover:opacity-100">
             Profile ({currentUser.displayName})
           </span>
         </div>

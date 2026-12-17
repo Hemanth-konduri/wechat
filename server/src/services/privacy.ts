@@ -1,6 +1,7 @@
-import { and, eq, or } from "drizzle-orm";
+import { and, eq, or, desc } from "drizzle-orm";
 import { db, withUserTx } from "../db";
 import {
+  auditLog,
   blocks,
   contacts,
   presence,
@@ -72,6 +73,13 @@ export async function getUserPrivacySettings(
       .from(privacySettings)
       .where(eq(privacySettings.userId, userId))
       .limit(1);
+    // Legacy accounts had analytics enabled by default. Require a recorded opt-in.
+    if (row?.analyticsEnabled) {
+      const [choice] = await tx.select({meta:auditLog.meta}).from(auditLog)
+        .where(and(eq(auditLog.userId,userId),eq(auditLog.event,"analytics_choice")))
+        .orderBy(desc(auditLog.id)).limit(1);
+      row.analyticsEnabled = choice?.meta?.enabled === true;
+    }
     return row ?? null;
   });
 }
@@ -114,7 +122,10 @@ export async function canViewSetting(
   const column = SETTING_COLUMN_MAP[setting];
   const visibility: VisibilityLevel = settings
     ? settings[column]
-    : setting === "online" || setting === "groups_add"
+    : setting === "online" ||
+        setting === "stories" ||
+        setting === "groups_add" ||
+        setting === "profile_photo"
       ? "everyone"
       : "contacts";
 

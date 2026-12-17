@@ -27,14 +27,14 @@ export function GroupMembers({
         onClick={() => setExpanded((p) => !p)}
         className="flex w-full items-center justify-between text-left"
       >
-        <span className="text-[14px] font-semibold text-[#1D1D22]">
+        <span className="text-[14px] font-semibold text-[#203C39]">
           Members{" "}
-          <span className="ml-1 text-[12px] font-normal text-[#85858F]">
+          <span className="ml-1 text-[12px] font-normal text-[#6D807C]">
             ({members.length})
           </span>
         </span>
         <ChevronDown
-          className={`h-4 w-4 text-[#85858F] transition-transform duration-150 ${
+          className={`h-4 w-4 text-[#6D807C] transition-transform duration-150 ${
             expanded ? "rotate-0" : "-rotate-90"
           }`}
         />
@@ -48,10 +48,10 @@ export function GroupMembers({
               onClick={onAddMember}
               className="flex w-full items-center gap-3 rounded-xl px-1 py-1 text-left transition hover:bg-white/70"
             >
-              <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[#F1EBFF] text-[#7C4DFF]">
+              <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[#DDF1E9] text-[#1A655C]">
                 <Plus className="h-4 w-4" strokeWidth={2.2} />
               </span>
-              <span className="text-[13.5px] font-medium text-[#7C4DFF]">
+              <span className="text-[13.5px] font-medium text-[#1A655C]">
                 Add member
               </span>
             </button>
@@ -76,15 +76,16 @@ export function GroupMembers({
                     <UserAvatar
                       seed={member.userId}
                       name={member.displayName}
+                      avatarBlobId={member.avatarBlobId}
                       avatarUrl={avatarMap[member.userId]}
                       size="sm"
                       isOnline={Boolean(presence?.isOnline)}
                     />
                     <div className="min-w-0">
-                      <p className="truncate text-[13.5px] font-medium text-[#1D1D22]">
+                      <p className="truncate text-[13.5px] font-medium text-[#203C39]">
                         {member.displayName}
                       </p>
-                      <p className="truncate text-[11.5px] text-[#85858F]">
+                      <p className="truncate text-[11.5px] text-[#6D807C]">
                         {presence?.subtitle ||
                           (presence?.isOnline
                             ? "Online"

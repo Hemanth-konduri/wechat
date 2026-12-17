@@ -16,6 +16,13 @@ function getAdminPool(): Pool | null {
     adminPool = new Pool({
       connectionString: env.DATABASE_ADMIN_URL,
       ssl: !isLocal ? { rejectUnauthorized: false } : false,
+      max: 4,
+      idleTimeoutMillis: 20_000,
+      connectionTimeoutMillis: 30_000,
+      keepAlive: true,
+    });
+    adminPool.on("error", (err) => {
+      console.error("[cleanup] Admin pool error:", err.message);
     });
   }
   return adminPool;
@@ -44,7 +51,8 @@ export async function runMinuteCleanup(): Promise<void> {
       await admin.query("DELETE FROM messages WHERE expires_at < now()");
     }
   } catch (err) {
-    console.error("Minute cleanup job error:", err);
+    const msg = err instanceof Error ? err.message : String(err);
+    console.warn("Minute cleanup job skipped (transient DB error):", msg);
   }
 }
 

@@ -1,12 +1,13 @@
 import { useCallback, useEffect, useState } from "react";
 
-export type AppRoute = "/" | "/login" | "/register" | "/forgot-password";
+export type AppRoute = "/privacy" | "/terms" | "/data-request" | "/" | "/login" | "/register" | "/forgot-password";
 
 const VALID_ROUTES = new Set<AppRoute>([
   "/",
   "/login",
   "/register",
   "/forgot-password",
+  "/privacy", "/terms", "/data-request",
 ]);
 
 function normalizePathname(pathname: string): AppRoute {

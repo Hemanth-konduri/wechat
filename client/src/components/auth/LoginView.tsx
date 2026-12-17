@@ -2,7 +2,7 @@ import { FormEvent, useState } from "react";
 import { useAuth } from "../../context/AuthContext";
 import type { AppRoute } from "../../hooks/useAppRoute";
 import { ApiError } from "../../lib/api";
-import { BrandMark } from "./BrandMark";
+import { AuthLayout } from "./AuthLayout";
 import { PasswordInput } from "./PasswordInput";
 
 interface LoginViewProps {
@@ -42,14 +42,11 @@ export function LoginView({ onNavigate }: LoginViewProps) {
   };
 
   return (
-    <div className="auth-step-enter flex flex-col">
-      <div className="mb-8 flex flex-col items-center text-center">
-        <BrandMark />
-        <h1 className="mt-5 text-[28px] font-bold tracking-tight text-neutral-950 sm:text-[32px]">
-          Welcome Back!
-        </h1>
-        <p className="mt-1.5 text-xs text-neutral-400 sm:text-[13px]">
-          Enter Your Details Below
+    <AuthLayout variant="login">
+      <div className="auth-heading">
+        <h1 id="auth-title">Welcome back!</h1>
+        <p className="auth-subtitle">
+          Log in to pick up where you left off.
         </p>
       </div>
 
@@ -62,34 +59,31 @@ export function LoginView({ onNavigate }: LoginViewProps) {
         </div>
       )}
 
-      <form onSubmit={handleSubmit} className="space-y-6" noValidate>
+      <form onSubmit={handleSubmit} className="auth-step-enter" noValidate>
         <div>
-          <label
-            htmlFor="login-identifier"
-            className="block text-[11px] font-medium text-neutral-500"
-          >
-            Email or Username
+          <label htmlFor="login-identifier" className="auth-label">
+            Email or username
           </label>
           <input
             id="login-identifier"
             type="text"
             value={identifier}
             onChange={(e) => setIdentifier(e.target.value)}
-            placeholder="hello.alex@gmail.com"
+            placeholder="name@example.com"
             autoComplete="username"
             autoFocus
             required
-            className="w-full border-0 border-b border-neutral-300 bg-transparent py-2.5 text-base text-neutral-900 placeholder-neutral-400 transition-colors duration-200 focus:border-[#161618] focus:outline-none sm:text-[15px] motion-reduce:transition-none"
+            className="auth-input"
           />
         </div>
 
         <div>
-          <label
-            htmlFor="login-password"
-            className="block text-[11px] font-medium text-neutral-500"
-          >
-            Password
-          </label>
+          <div className="auth-label-row">
+            <label htmlFor="login-password">Password</label>
+            <button type="button" onClick={() => onNavigate("/forgot-password")}>
+              Forgot password?
+            </button>
+          </div>
           <PasswordInput
             id="login-password"
             value={password}
@@ -100,20 +94,11 @@ export function LoginView({ onNavigate }: LoginViewProps) {
           />
         </div>
 
-        <div className="flex items-center justify-end pt-0.5">
-          <button
-            type="button"
-            onClick={() => onNavigate("/forgot-password")}
-            className="text-xs font-medium text-neutral-400 transition-colors hover:text-neutral-900"
-          >
-            Forgot password?
-          </button>
-        </div>
 
         <button
           type="submit"
           disabled={submitting}
-          className="flex min-h-[46px] w-full items-center justify-center gap-2 rounded-full bg-[#161618] px-6 py-3.5 text-sm font-semibold text-white transition-colors duration-150 hover:bg-[#27272a] focus:outline-none focus:ring-4 focus:ring-neutral-900/15 disabled:cursor-not-allowed disabled:opacity-50 motion-reduce:transition-none"
+          className="auth-primary"
         >
           {submitting ? (
             <>
@@ -126,16 +111,16 @@ export function LoginView({ onNavigate }: LoginViewProps) {
         </button>
       </form>
 
-      <p className="mt-10 text-center text-xs text-neutral-400">
+      <p className="auth-footer">
         Don&apos;t have an account?{" "}
         <button
           type="button"
           onClick={() => onNavigate("/register")}
-          className="font-semibold text-neutral-900 transition-colors hover:text-neutral-600"
+          className="auth-link"
         >
-          Sign Up
+          Create account
         </button>
       </p>
-    </div>
+    </AuthLayout>
   );
 }

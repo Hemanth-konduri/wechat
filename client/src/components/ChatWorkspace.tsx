@@ -1,3 +1,4 @@
+import { ThemeProvider, ConversationSurface } from "./themes/ThemeProvider";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   ApiError,
@@ -9,6 +10,7 @@ import {
   fetchConversations,
   fetchSettings,
   fetchStories,
+  markConversationRead,
   markMessageRead,
   sendEncryptedMessage,
   setEncryptedReaction,
@@ -65,8 +67,13 @@ import { MessageList } from "./chat/MessageList";
 import {
   NavigationRail,
   type NavigationSection,
+  type RailContactStory,
 } from "./chat/NavigationRail";
+import { ChannelHome, CreateChannelView } from "./chat/panels/CreateChannelView";
 import { ChannelWorkspaceView } from "./chat/panels/ChannelWorkspaceView";
+import { StoryHome } from "./chat/panels/StoryHome";
+import type { StoryDraft } from "../lib/storyLibrary";
+import { StoryComposerView } from "./chat/panels/StoryComposerView";
 import { StoryWorkspaceView } from "./chat/panels/StoryWorkspaceView";
 import { GroupInfoModal } from "./GroupInfoModal";
 import { RichMessageModal } from "./RichMessageModal";
@@ -81,7 +88,7 @@ export interface DevPreviewBundle {
   attachments: SharedFileEntry[];
   sharedMedia: SharedMediaEntry[];
   initialConvId: string;
-  initialPanel: "contacts" | "info";
+  initialPanel: "contacts" | "info" | "channels" | "stories";
 }
 
 interface ChatWorkspaceProps {
@@ -112,10 +119,29 @@ export function ChatWorkspace({
   const [conversations, setConversations] = useState<ConversationSummary[]>(
     () => (isPreview && devPreview ? devPreview.conversations : [])
   );
+  const [loadingConversations, setLoadingConversations] = useState(!isPreview);
   const [contacts, setContacts] = useState<ContactListItem[]>(() =>
     isPreview && devPreview ? devPreview.contacts : []
   );
-  const [stories, setStories] = useState<StoryItem[]>([]);
+  const [stories, setStories] = useState<DecryptedStoryItem[]>(() => {
+    if (!devPreview) return [];
+    const examples = [currentUser, ...devPreview.stories.slice(0, 3).map((item) => ({
+      id: item.authorId, username: item.authorUsername, displayName: item.authorDisplayName,
+    }))];
+    return examples.map((user, i) => ({
+      id: "sample-" + i, authorId: user.id, authorUsername: user.username, authorDisplayName: user.displayName,
+      createdAt: new Date(Date.now() - (i + 1) * 3600000).toISOString(),
+      expiresAt: new Date(Date.now() + (23 - i) * 3600000).toISOString(),
+      wrappedKey: "", captionCt: null, mediaBlobId: null, decryptionError: false,
+      viewedAt: i === 0 || i === 3 ? new Date().toISOString() : null,
+      decryptedCaption: ["Morning light and a fresh sketchbook ☀️", "Where should we meet?", "A little music for the weekend 🎶", "See you at sunset!"][i],
+      storyMeta: { mode: "text", duration: 12,
+        bgColor: i === 1 ? "linear-gradient(150deg, #e28a60, #a04749)" : undefined,
+        poll: i === 1 ? { question: "Saturday plans", options: ["Beach", "Park"] } : undefined },
+    }));
+  });
+  const [storiesLoading, setStoriesLoading] = useState(!isPreview);
+  const [storiesError, setStoriesError] = useState<string | null>(null);
   const [lastPreviews, setLastPreviews] = useState<Record<string, string>>(() =>
     isPreview && devPreview ? devPreview.lastPreviews : {}
   );
@@ -129,14 +155,24 @@ export function ChatWorkspace({
     }
   });
 
-  const [activeNav, setActiveNav] = useState<NavigationSection>("chats");
+  const [activeNav, setActiveNav] = useState<NavigationSection>(
+    devPreview?.initialPanel === "stories" ? "stories" : devPreview?.initialPanel === "channels" ? "channels" : "chats"
+  );
   const [groupsInitialMode, setGroupsInitialMode] = useState<"list" | "create">(
     "list"
   );
   const [infoDrawerOpen, setInfoDrawerOpen] = useState(false);
+  const [storiesRefreshKey, setStoriesRefreshKey] = useState(0);
   const [workspaceView, setWorkspaceView] = useState<
     | { type: "chat" }
-    | { type: "story"; story: DecryptedStoryItem }
+    | {
+        type: "story";
+        story: DecryptedStoryItem;
+        authorStories: DecryptedStoryItem[];
+      }
+    | { type: "story_home" }
+    | { type: "story_create"; mode: "media" | "text" | "voice"; draft?: StoryDraft; editing?: DecryptedStoryItem }
+    | { type: "channel_create" }
     | { type: "channel"; channel: ChannelSummary }
   >({ type: "chat" });
 
@@ -165,7 +201,9 @@ export function ChatWorkspace({
   const [error, setError] = useState<string | null>(null);
 
   const [showGroupInfo, setShowGroupInfo] = useState(false);
-  const [showRichModal, setShowRichModal] = useState(false);
+  const [cardMenu, setCardMenu] = useState<{ anchor: DOMRect; conversationId: string } | null>(null);
+  const currentChat = useRef(activeConvId);
+  useEffect(() => { currentChat.current = activeConvId; setCardMenu(null); }, [activeConvId]);
 
   const messagesEndRef = useRef<HTMLDivElement | null>(null);
   const typingTimerRef = useRef<number | null>(null);
@@ -249,7 +287,7 @@ export function ChatWorkspace({
         res.conversations.map(async (conv) => {
           if (!conv.lastMessage) return [conv.id, "No messages yet"] as const;
           if (conv.lastMessage.deletedAt) {
-            return [conv.id, "Message deleted"] as const;
+            return [conv.id, "This message was deleted"] as const;
           }
           if (!conv.lastMessage.wrappedKey) {
             return [conv.id, "New message"] as const;
@@ -272,20 +310,21 @@ export function ChatWorkspace({
       setError(
         err instanceof ApiError ? err.message : "Failed to load conversations"
       );
+    } finally {
+      setLoadingConversations(false);
     }
   }, [currentUser.id, isPreview]);
+
+  const loadContacts = useCallback(() => {
+    void fetchContactsOverview()
+      .then((res) => setContacts(res.contacts))
+      .catch(() => undefined);
+  }, []);
 
   useEffect(() => {
     if (isPreview) return;
     void loadConversations();
-
-    fetchContactsOverview()
-      .then((res) => setContacts(res.contacts))
-      .catch(() => undefined);
-
-    fetchStories()
-      .then((res) => setStories(res.stories))
-      .catch(() => undefined);
+    loadContacts();
 
     fetchSettings()
       .then((res) => {
@@ -294,7 +333,84 @@ export function ChatWorkspace({
         }
       })
       .catch(() => undefined);
-  }, [isPreview, loadConversations]);
+  }, [isPreview, loadContacts, loadConversations]);
+
+  const decryptStory = useCallback(
+    async (item: StoryItem): Promise<DecryptedStoryItem> => {
+      if (!item.captionCt) {
+        return {
+          ...item,
+          decryptedCaption: "",
+          decryptionError: false,
+        };
+      }
+      try {
+        const payload = await decryptMessagePayload(
+          currentUser.id,
+          `story-${item.id}`,
+          item.captionCt,
+          item.wrappedKey
+        );
+        return {
+          ...item,
+          decryptedCaption: payload.text,
+          decryptedMedia: payload.media,
+          storyMeta: payload.storyMeta,
+          decryptionError: false,
+        };
+      } catch {
+        return {
+          ...item,
+          decryptedCaption: "Story unavailable",
+          decryptionError: true,
+        };
+      }
+    },
+    [currentUser.id]
+  );
+
+  useEffect(() => {
+    if (isPreview) return;
+    let stale = false;
+    fetchStories()
+      .then(({ stories }) => Promise.all(stories.map(decryptStory)))
+      .then((items) => {
+        if (stale) return;
+        setStories(items);
+        setStoriesError(null);
+      })
+      .catch(() => {
+        if (!stale) setStoriesError("Unable to load stories");
+      })
+      .finally(() => {
+        if (!stale) setStoriesLoading(false);
+      });
+    return () => { stale = true; };
+  }, [decryptStory, isPreview, storiesRefreshKey]);
+
+  useEffect(() => {
+    if (!stories.length) return;
+    const expires = Math.min(...stories.map((item) => Date.parse(item.expiresAt)));
+    const timer = window.setTimeout(() => {
+      setStories((items) => items.filter((item) => Date.parse(item.expiresAt) > Date.now()));
+    }, Math.max(0, expires - Date.now()));
+    return () => window.clearTimeout(timer);
+  }, [stories]);
+
+  useEffect(() => {
+    setWorkspaceView((view) => {
+      if (view.type !== "story") return view;
+      const authorStories = stories.filter((item) => item.authorId === view.story.authorId).reverse();
+      const story = authorStories.find((item) => item.id === view.story.id);
+      if (!story) return { type: "chat" };
+      return { ...view, story, authorStories };
+    });
+  }, [stories]);
+
+  const handleStoryViewed = useCallback((id: string) => {
+    const viewedAt = new Date().toISOString();
+    setStories((items) => items.map((item) => item.id === id ? { ...item, viewedAt } : item));
+  }, []);
 
   useEffect(() => {
     if (isPreview) return;
@@ -339,15 +455,20 @@ export function ChatWorkspace({
           (m) => m.senderId !== currentUser.id && !m.deletedAt
         );
         const latestIncoming = unreadIncoming[unreadIncoming.length - 1];
-        if (latestIncoming) {
-          void markMessageRead(latestIncoming.id).then(() => {
+        const markReadPromise = latestIncoming
+          ? markMessageRead(latestIncoming.id)
+          : markConversationRead(activeConvId);
+
+        void markReadPromise
+          .then(() => markConversationRead(activeConvId))
+          .then(() => {
             setConversations((prev) =>
               prev.map((c) =>
                 c.id === activeConvId ? { ...c, unreadCount: 0 } : c
               )
             );
-          });
-        }
+          })
+          .catch(() => undefined);
       })
       .catch((err) => {
         if (!cancelled) {
@@ -366,7 +487,8 @@ export function ChatWorkspace({
   }, [activeConvId, currentUser.id, decryptItem, devPreview, isPreview]);
 
   useEffect(() => {
-    if (messages.length === 0) return;
+    const last = messages[messages.length - 1];
+    if (!last || last.kind === "poll_vote" || last.kind === "event_rsvp") return;
     messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
   }, [messages.length, activeConvId]);
 
@@ -378,7 +500,10 @@ export function ChatWorkspace({
       socket.connect();
     }
 
-    const onConnect = () => setIsSocketConnected(true);
+    const onConnect = () => {
+      setIsSocketConnected(true);
+      setStoriesRefreshKey((key) => key + 1);
+    };
     const onDisconnect = () => setIsSocketConnected(false);
 
     const onNewMessage = async (rawMsg: EncryptedMessageItem) => {
@@ -616,6 +741,10 @@ export function ChatWorkspace({
       void loadConversations();
     };
 
+    const onStoryPosted = () => {
+      setStoriesRefreshKey((k) => k + 1);
+    };
+
     socket.on("connect", onConnect);
     socket.on("disconnect", onDisconnect);
     socket.on("new_message", onNewMessage);
@@ -627,6 +756,8 @@ export function ChatWorkspace({
     socket.on("conversation_typing", onConversationTyping);
     socket.on("presence_update", onPresenceUpdate);
     socket.on("sync_conversations", onSyncConversations);
+    socket.on("contacts_updated", loadContacts);
+    socket.on("story_posted", onStoryPosted);
 
     return () => {
       socket.off("connect", onConnect);
@@ -640,6 +771,8 @@ export function ChatWorkspace({
       socket.off("conversation_typing", onConversationTyping);
       socket.off("presence_update", onPresenceUpdate);
       socket.off("sync_conversations", onSyncConversations);
+      socket.off("contacts_updated", loadContacts);
+      socket.off("story_posted", onStoryPosted);
     };
   }, [
     accessToken,
@@ -647,6 +780,7 @@ export function ChatWorkspace({
     currentUser.id,
     decryptItem,
     isPreview,
+    loadContacts,
     loadConversations,
   ]);
 
@@ -672,12 +806,50 @@ export function ChatWorkspace({
     [conversations]
   );
 
+  const contactById = useMemo(
+    () => new Map(contacts.map((c) => [c.id, c])),
+    [contacts]
+  );
+
   const hasUnseenStories = useMemo(() => {
-    if (isPreview && devPreview) {
-      return devPreview.stories.some((s) => s.hasUnseen);
-    }
-    return stories.some((s) => s.authorId !== currentUser.id && !s.viewedAt);
+    return stories.some(
+      (s) =>
+        s.authorId !== currentUser.id &&
+        !s.viewedAt
+    );
   }, [currentUser.id, devPreview, isPreview, stories]);
+
+  const railContactStories = useMemo<RailContactStory[]>(() => {
+    const map = new Map<string, RailContactStory>();
+    for (const s of stories) {
+      const own = s.authorId === currentUser.id;
+      const contact = contactById.get(s.authorId);
+      const existing = map.get(s.authorId);
+      const isUnseen = !own && !s.viewedAt;
+      map.set(s.authorId, {
+        authorId: s.authorId,
+        authorDisplayName:
+          own ? currentUser.displayName : contact?.nickname || contact?.displayName || s.authorDisplayName,
+        avatarBlobId: own ? currentUser.avatarBlobId : contact?.avatarBlobId,
+        avatarUrl: isPreview && devPreview ? devPreview.avatars[s.authorId] : undefined,
+        hasUnseen: existing ? existing.hasUnseen || isUnseen : isUnseen,
+      });
+    }
+    const priority = (item: RailContactStory) =>
+      item.authorId === currentUser.id ? 0 : item.hasUnseen ? 1 : 2;
+    return Array.from(map.values()).sort((a, b) => priority(a) - priority(b));
+  }, [contactById, currentUser, devPreview, isPreview, stories]);
+
+  const handleOpenContactStory = (authorId: string) => {
+    const authorStories = stories.filter((item) => item.authorId === authorId).reverse();
+    if (!authorStories.length) return;
+    setActiveNav("stories");
+    setWorkspaceView({
+      type: "story",
+      story: authorStories.find((item) => !item.viewedAt) ?? authorStories[0],
+      authorStories,
+    });
+  };
 
   const derivedAttachments = useMemo<SharedFileEntry[]>(() => {
     if (isPreview && devPreview && activeConvId === "conv-party-group") {
@@ -1028,11 +1200,46 @@ export function ChatWorkspace({
     kind: MessageKind,
     payload: MessagePlaintextPayload
   ) => {
-    if (!activeConversation || isPreview) return;
+    if (!activeConversation) throw new Error("Open a conversation to send this card.");
+    if (isPreview) {
+      const item: ChatMessageItem = {
+        id: `preview-${Date.now()}-${Math.random()}`,
+        conversationId: activeConversation.id,
+        senderId: currentUser.id,
+        senderUsername: currentUser.username,
+        senderDisplayName: currentUser.displayName,
+        senderAvatarUrl: avatarMap[currentUser.id],
+        clientMsgId: crypto.randomUUID(),
+        kind,
+        ciphertext: "",
+        wrappedKey: "preview",
+        keyEpoch: 1,
+        mediaBlobId: null,
+        replyToId: null,
+        createdAt: new Date().toISOString(),
+        editedAt: null,
+        deletedAt: null,
+        expiresAt: null,
+        reactions: [],
+        isStarred: false,
+        isPinned: false,
+        deliveredCount: 1,
+        readCount: 0,
+        decryptedText: formatPayloadPreview(payload),
+        decryptedPayload: payload,
+        decryptionError: false,
+        decryptedReactions: [],
+      };
+      setMessages(prev => [...prev, item]);
+      setLastPreviews(prev => ({ ...prev, [item.conversationId]: item.decryptedText }));
+      return;
+    }
     setError(null);
     const memberIds = activeConversation.members.map((m) => m.userId);
     const encrypted = await encryptMessageForMembers(payload, memberIds);
     const res = await sendEncryptedMessage({
+      visibility: payload.visibility,
+      finalize: payload.result ? { id: payload.result.id, revision: payload.result.revision } : undefined,
       conversationId: activeConversation.id,
       clientMsgId: crypto.randomUUID(),
       kind,
@@ -1041,6 +1248,7 @@ export function ChatWorkspace({
       recipients: encrypted.recipients,
     });
     const dec = await decryptItem(res.message);
+    if (currentChat.current !== activeConversation.id) return;
     setMessages((prev) =>
       prev.some((m) => m.id === dec.id) ? prev : [...prev, dec]
     );
@@ -1051,56 +1259,22 @@ export function ChatWorkspace({
   };
 
   const handleUpdateLiveLocation = async (msg: DecryptedMessageItem) => {
-    if (isPreview || !msg.wrappedKey || !msg.decryptedPayload?.liveLocation) {
-      return;
-    }
-    if (!navigator.geolocation) {
-      setError("Geolocation is not supported in this browser.");
-      return;
-    }
-
-    navigator.geolocation.getCurrentPosition(
-      async (pos) => {
-        try {
-          const nextPayload: MessagePlaintextPayload = {
-            text: "",
-            liveLocation: {
-              ...msg.decryptedPayload!.liveLocation!,
-              lat: Number(pos.coords.latitude.toFixed(6)),
-              lng: Number(pos.coords.longitude.toFixed(6)),
-            },
-          };
-          const nextCiphertext = await encryptEditedPayload(
-            currentUser.id,
-            msg.id,
-            msg.wrappedKey!,
-            nextPayload
-          );
-          const res = await editEncryptedMessage(msg.id, nextCiphertext);
-          setMessages((prev) =>
-            prev.map((m) =>
-              m.id === msg.id
-                ? {
-                    ...m,
-                    ciphertext: nextCiphertext,
-                    editedAt: res.editedAt,
-                    decryptedPayload: nextPayload,
-                  }
-                : m
-            )
-          );
-        } catch (err) {
-          setError(
-            err instanceof ApiError
-              ? err.message
-              : "Failed to update live location"
-          );
-        }
-      },
-      (geoErr) => {
-        setError(geoErr.message || "Unable to read current location");
-      }
+    const pin = msg.decryptedPayload?.liveLocation;
+    if (!pin || !msg.wrappedKey || msg.senderId !== currentUser.id) return;
+    if (!navigator.geolocation) throw new Error("Location is unavailable in this browser.");
+    const { coords } = await new Promise<GeolocationPosition>((resolve,reject) =>
+      navigator.geolocation.getCurrentPosition(resolve, err => reject(new Error(err.message)), { timeout: 12000 })
     );
+    if (currentChat.current !== msg.conversationId || Date.parse(pin.expiresAt) <= Date.now()) {
+      throw new Error("This pin can no longer be updated.");
+    }
+    const decryptedPayload = {
+      text: "",
+      liveLocation: { ...pin, lat: Number(coords.latitude.toFixed(6)), lng: Number(coords.longitude.toFixed(6)) },
+    };
+    const ciphertext = isPreview ? "" : await encryptEditedPayload(currentUser.id, msg.id, msg.wrappedKey, decryptedPayload);
+    const editedAt = isPreview ? new Date().toISOString() : (await editEncryptedMessage(msg.id, ciphertext)).editedAt;
+    setMessages(prev => prev.map(m => m.id === msg.id ? { ...m, ciphertext, editedAt, decryptedPayload } : m));
   };
 
   const handleReaction = async (msg: ChatMessageItem, emoji: string) => {
@@ -1365,6 +1539,10 @@ export function ChatWorkspace({
     if (section !== "groups") {
       setGroupsInitialMode("list");
     }
+    if (section === "channels" || activeNav === "channels" || section === "stories" || activeNav === "stories") {
+      setWorkspaceView({ type: "chat" });
+      setInfoDrawerOpen(false);
+    }
     setActiveNav(section);
   };
 
@@ -1372,8 +1550,11 @@ export function ChatWorkspace({
 
   const hasMainWorkspaceTarget =
     workspaceView.type === "story" ||
+    workspaceView.type === "story_create" ||
+    workspaceView.type === "story_home" ||
     workspaceView.type === "channel" ||
-    Boolean(activeConversation);
+    workspaceView.type === "channel_create" ||
+    (activeNav !== "channels" && activeNav !== "stories" && Boolean(activeConversation));
 
   const leftRail = (
     <NavigationRail
@@ -1383,7 +1564,12 @@ export function ChatWorkspace({
       activeNav={activeNav}
       totalUnreadCount={totalUnreadCount}
       hasUnseenStories={hasUnseenStories}
+      contactStories={railContactStories}
+      activeStoryAuthorId={
+        workspaceView.type === "story" ? workspaceView.story.authorId : null
+      }
       onSelectNav={handleSelectSection}
+      onSelectContactStory={(authorId) => void handleOpenContactStory(authorId)}
     />
   );
 
@@ -1394,19 +1580,22 @@ export function ChatWorkspace({
       currentUser={currentUser}
       e2eeStatus={e2eeStatus}
       conversations={conversations}
+      loadingConversations={loadingConversations}
       contacts={contacts}
       lastPreviews={lastPreviews}
       avatarMap={avatarMap}
       activeConvId={activeConvId}
-      selectedChannelId={
-        workspaceView.type === "channel" ? workspaceView.channel.id : null
-      }
+      selectedChannel={workspaceView.type === "channel" ? workspaceView.channel : null}
+      onCreateChannel={() => setWorkspaceView({ type: "channel_create" })}
       selectedStoryId={
         workspaceView.type === "story" ? workspaceView.story.id : null
       }
       searchFilter={searchFilter}
       isPreview={isPreview}
       groupsInitialMode={groupsInitialMode}
+      stories={stories}
+      storiesLoading={storiesLoading}
+      storiesError={storiesError}
       onChangeSearch={setSearchFilter}
       onSelectSection={handleSelectSection}
       onSelectConversation={handleSelectConversation}
@@ -1423,7 +1612,13 @@ export function ChatWorkspace({
       onSelectChannel={(channel) =>
         setWorkspaceView({ type: "channel", channel })
       }
-      onSelectStory={(story) => setWorkspaceView({ type: "story", story })}
+      onSelectStory={(story, authorStories) =>
+        setWorkspaceView({ type: "story", story, authorStories })
+      }
+      onManageStories={() => setWorkspaceView({ type: "story_home" })}
+      onCreateStory={(mode) =>
+        setWorkspaceView({ type: "story_create", mode })
+      }
       onNewGroup={() => {
         setGroupsInitialMode("create");
         setActiveNav("groups");
@@ -1440,19 +1635,77 @@ export function ChatWorkspace({
         !hasMainWorkspaceTarget ? "hidden md:flex" : "flex"
       } flex-col`}
     >
-      {workspaceView.type === "story" ? (
+      {workspaceView.type === "story_create" ? (
+        <StoryComposerView
+          key={workspaceView.editing?.id ?? workspaceView.draft?.id ?? workspaceView.mode}
+          initialMode={workspaceView.mode}
+          currentUserId={currentUser.id}
+          contacts={contacts}
+          editing={workspaceView.editing}
+          draft={workspaceView.draft}
+          isPreview={isPreview}
+          onClose={() => setWorkspaceView({ type: "story_home" })}
+          onPublished={() => setStoriesRefreshKey((k) => k + 1)}
+        />
+      ) : workspaceView.type === "story" ? (
         <StoryWorkspaceView
+          key={workspaceView.story.id}
           story={workspaceView.story}
+          onEdit={(editing) => setWorkspaceView({ type: "story_create", mode: editing.storyMeta?.mode ?? (editing.decryptedMedia ? "media" : "text"), editing })}
+          authorStories={workspaceView.authorStories}
           currentUserId={currentUser.id}
           avatarUrl={avatarMap[workspaceView.story.authorId]}
           isPreview={isPreview}
           onClose={() => setWorkspaceView({ type: "chat" })}
+          onViewed={handleStoryViewed}
           onDeleted={(storyId) => {
             setStories((prev) => prev.filter((s) => s.id !== storyId));
+            setStoriesRefreshKey((k) => k + 1);
           }}
+          onReplyToStory={async (authorId, _username, _displayName, reply) => {
+            const convRes = await createOrOpenDirectConversation({
+              targetUserId: authorId,
+            });
+            const targetConv = convRes.conversation;
+            setConversations((prev) =>
+              prev.some((c) => c.id === targetConv.id)
+                ? prev
+                : [targetConv, ...prev]
+            );
+            const memberIds = Array.from(
+              new Set([currentUser.id, ...targetConv.members.map((m) => m.userId)])
+            );
+            const encrypted = await encryptMessageForMembers(
+              { text: `Replied to story: ${reply}` },
+              memberIds
+            );
+            await sendEncryptedMessage({
+              conversationId: targetConv.id,
+              clientMsgId: crypto.randomUUID(),
+              kind: "text",
+              ciphertext: encrypted.ciphertext,
+              recipients: encrypted.recipients,
+            });
+          }}
+        />
+      ) : activeNav === "stories" || workspaceView.type === "story_home" ? (
+        <StoryHome
+          owner={currentUser.id}
+          stories={stories.filter((s) => s.authorId === currentUser.id)}
+          onBack={() => setWorkspaceView({ type: "chat" })}
+          onCreate={(mode, draft) => setWorkspaceView({ type: "story_create", mode, draft })}
+          onOpen={(story) => setWorkspaceView({ type: "story", story, authorStories: stories.filter(item => item.authorId === story.authorId).reverse() })}
+          onEdit={(editing) => setWorkspaceView({ type: "story_create", mode: editing.storyMeta?.mode ?? (editing.decryptedMedia ? "media" : "text"), editing })}
+        />
+      ) : workspaceView.type === "channel_create" ? (
+        <CreateChannelView
+          isPreview={isPreview}
+          onBack={() => setWorkspaceView({ type: "chat" })}
+          onCreated={(channel) => setWorkspaceView({ type: "channel", channel })}
         />
       ) : workspaceView.type === "channel" ? (
         <ChannelWorkspaceView
+          key={workspaceView.channel.id}
           channel={workspaceView.channel}
           isPreview={isPreview}
           onBack={() => setWorkspaceView({ type: "chat" })}
@@ -1460,12 +1713,14 @@ export function ChatWorkspace({
             setWorkspaceView({ type: "channel", channel: updated })
           }
         />
+      ) : activeNav === "channels" ? (
+        <ChannelHome onCreate={() => setWorkspaceView({ type: "channel_create" })} />
       ) : !activeConversation ? (
         <div className="h-full w-full">
           <EmptyConversation onNewChat={() => handleSelectSection("new_chat")} />
         </div>
       ) : (
-        <div className="chat-center-grid w-full">
+        <ConversationSurface>
           <ConversationHeader
             conversation={activeConversation}
             title={getConversationTitle(activeConversation)}
@@ -1502,7 +1757,7 @@ export function ChatWorkspace({
             }
           />
 
-          <div className="flex min-h-0 flex-col bg-white">
+          <div className="flex min-h-0 flex-col">
             {error && (
               <div className="mx-4 mt-3 rounded-xl bg-rose-50 px-4 py-2 text-xs font-medium text-rose-600 sm:mx-7 lg:mx-9">
                 {error}
@@ -1516,6 +1771,13 @@ export function ChatWorkspace({
               currentUserName={currentUser.displayName}
               currentUserAvatarBlobId={currentUser.avatarBlobId}
               currentUserAvatarUrl={avatarMap[currentUser.id]}
+              peerAvatarBlobId={activeConversation.peer?.avatarBlobId}
+              avatarBlobIdByUserId={Object.fromEntries(
+                activeConversation.members.map((m) => [
+                  m.userId,
+                  m.avatarBlobId ?? null,
+                ])
+              )}
               isGroup={activeConversation.type === "group"}
               loading={loadingMessages}
               searchQuery={messageSearchQuery}
@@ -1569,8 +1831,14 @@ export function ChatWorkspace({
               setEditingMsg(null);
               setComposerText("");
             }}
-            onOpenRichModal={() => setShowRichModal(true)}
+            onOpenRichModal={anchor => setCardMenu({ anchor, conversationId: activeConversation.id })}
             onSendVoiceFile={handleSendVoiceFile}
+            onSendSticker={(sticker) =>
+              void sendRichMessage("sticker", {
+                text: sticker.label,
+                sticker,
+              })
+            }
             onSubmit={() => void submitMessage()}
           />
 
@@ -1607,13 +1875,16 @@ export function ChatWorkspace({
               </aside>
             </div>
           )}
-        </div>
+        </ConversationSurface>
       )}
     </main>
   );
 
   return (
     <>
+      <ThemeProvider key={currentUser.id} userId={currentUser.id} demo={isPreview}
+        chatId={activeConversation?.id} chatName={activeConversation ? getConversationTitle(activeConversation) : ""}
+        share={theme => sendRichMessage("text",{ text:"Chat theme · "+theme.name,themeInvite:theme })}>
       <ChatLayout
         leftRail={leftRail}
         dynamicPanel={dynamicPanel}
@@ -1625,6 +1896,7 @@ export function ChatWorkspace({
         onSelectSection={handleSelectSection}
       />
 
+      </ThemeProvider>
       {showGroupInfo && activeConversation && (
         <GroupInfoModal
           conversation={activeConversation}
@@ -1642,9 +1914,10 @@ export function ChatWorkspace({
         />
       )}
 
-      {showRichModal && activeConversation && (
+      {cardMenu && activeConversation?.id === cardMenu.conversationId && (
         <RichMessageModal
-          onClose={() => setShowRichModal(false)}
+          anchor={cardMenu.anchor}
+          onClose={() => setCardMenu(null)}
           onSend={sendRichMessage}
         />
       )}

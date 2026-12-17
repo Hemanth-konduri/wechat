@@ -43,7 +43,7 @@ export function PasswordStrengthMeter({ password }: { password: string }) {
         ? "bg-amber-500"
         : score === 4
           ? "bg-emerald-500"
-          : "bg-emerald-600";
+          : "bg-[#26756B]";
 
   return (
     <div className="mt-2 space-y-2">
@@ -60,22 +60,22 @@ export function PasswordStrengthMeter({ password }: { password: string }) {
             />
           ))}
         </div>
-        <span className="text-[11px] font-medium text-neutral-500">
+        <span className="text-xs font-medium text-[#536E68]">
           {label}
         </span>
       </div>
 
-      <ul className="grid grid-cols-2 gap-x-3 gap-y-1 text-[11px] text-neutral-500">
-        <li className={checks.minLength ? "text-emerald-600" : ""}>
+      <ul className="grid grid-cols-2 gap-x-3 gap-y-1 text-xs text-[#536E68]">
+        <li className={checks.minLength ? "text-[#1A655C]" : ""}>
           {checks.minLength ? "✓" : "·"} 8+ characters
         </li>
-        <li className={checks.hasUpper ? "text-emerald-600" : ""}>
+        <li className={checks.hasUpper ? "text-[#1A655C]" : ""}>
           {checks.hasUpper ? "✓" : "·"} Uppercase letter
         </li>
-        <li className={checks.hasLower ? "text-emerald-600" : ""}>
+        <li className={checks.hasLower ? "text-[#1A655C]" : ""}>
           {checks.hasLower ? "✓" : "·"} Lowercase letter
         </li>
-        <li className={checks.hasNumber ? "text-emerald-600" : ""}>
+        <li className={checks.hasNumber ? "text-[#1A655C]" : ""}>
           {checks.hasNumber ? "✓" : "·"} Number
         </li>
       </ul>

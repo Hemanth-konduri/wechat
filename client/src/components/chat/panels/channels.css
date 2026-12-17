@@ -1,0 +1,179 @@
+.channel-list, .channel-scene {
+  --pine: #236f65;
+  --muted: #536f68;
+  color: #203c39;
+}
+.channel-add {
+  display: grid;
+  place-items: center;
+  width: 38px;
+  height: 38px;
+  border-radius: 14px;
+  background: #ffdfc7;
+  color: #804321;
+}
+.channel-add:hover { background: #ffca9e; }
+.channel-search {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 0 20px 16px;
+  background: #f2f6f3;
+  border-radius: 15px;
+  padding: 0 14px;
+  color: var(--muted);
+}
+.channel-search input { min-width: 0; flex: 1; height: 44px; outline: none; font-size: 14px; }
+.channel-search:focus-within, .channel-publish:focus-within { box-shadow: 0 0 0 2px #89b9a8; }
+.channel-list section + section { margin-top: 16px; }
+.channel-list h3 {
+  padding: 4px 21px 7px;
+  color: var(--muted);
+  text-transform: uppercase;
+  font-size: 12px;
+  font-weight: 800;
+  letter-spacing: .09em;
+}
+.channel-list h3 span {
+  margin-left: 3px;
+  padding: 1px 6px;
+  border-radius: 8px;
+  background: #edf4ef;
+  font-size: 11px;
+}
+.channel-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: calc(100% - 24px);
+  margin: 2px 12px;
+  border-radius: 19px;
+  padding: 12px;
+  text-align: left;
+  font-size: 15px;
+  transition: background .16s;
+}
+.channel-row > svg { color: #738b83; }
+.channel-row strong { font-weight: 800; margin-bottom: 2px; }
+.channel-row:hover { background: #f2f6f3; }
+.channel-row[aria-current=true] { background: #ddf1e9; }
+.channel-scene {
+  height: 100%;
+  background: url("/meadow.svg") center bottom / 100% min(32vh, 26vw) no-repeat,
+    linear-gradient(155deg, #fffbf2, #fbf7ef 58%, #fcf3e4);
+  container-type: inline-size;
+}
+.channel-home, .channel-notice {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  padding: 30px 22px;
+}
+.channel-notice { gap: 8px; font-size: 14px; color: var(--muted); }
+.channel-notice strong { font-size: 18px; color: #203c39; }
+.channel-notice button { color: var(--pine); font-weight: 800; }
+.channel-home { justify-content: center; padding-bottom: 12vh; overflow-y: auto; }
+.channel-home img { width: min(56%, 245px, 34vh); margin-bottom: 16px; }
+.channel-home h1, .channel-create h1 { font-size: clamp(26px, 5cqw, 36px); font-weight: 850; line-height: 1.18; letter-spacing: -.035em; }
+.channel-home p { max-width: 365px; color: var(--muted); margin: 10px 0 24px; font-size: 16px; }
+.channel-primary, .channel-back, .channel-options label {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  font-size: 15px;
+  font-weight: 800;
+}
+.channel-primary {
+  padding: 0 24px;
+  min-height: 48px;
+  border-radius: 16px;
+  background: var(--pine);
+  color: white;
+  box-shadow: 0 4px 12px #236f651a;
+}
+.channel-primary:enabled:hover { background: #19544c; }
+.channel-primary:disabled { background: #d9eae3; color: #47665f; box-shadow: none; cursor: not-allowed; }
+.channel-create { overflow-y: auto; padding: 18px clamp(20px, 4vw, 48px) 24px; }
+.channel-back { color: var(--pine); font-size: 14px; min-height: 34px; gap: 3px; }
+.channel-create form {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 18px;
+  max-width: 486px;
+  margin: clamp(12px, 4vh, 56px) auto 0;
+  font-size: 14px;
+  font-weight: 750;
+}
+.channel-photo {
+  display: grid;
+  place-items: center;
+  width: 72px;
+  height: 72px;
+  flex-shrink: 0;
+  border: 2px dashed #e39865;
+  background: #ffe3cb;
+  color: #804321;
+  border-radius: 24px;
+  cursor: pointer;
+}
+.channel-photo img { width: 68px; height: 68px; border-radius: 22px; object-fit: cover; }
+.channel-create p, .channel-create small { display: block; font-weight: 550; margin-top: 5px; }
+.channel-create p, .channel-create small:not(.text-rose-700) { color: var(--muted); }
+.channel-create small { font-size: 12.5px; }
+.channel-create form > label > :is(input, textarea), .channel-handle {
+  display: block;
+  width: 100%;
+  margin-top: 6px;
+  border: 1px solid #8fa69b;
+  border-radius: 15px;
+  background: transparent;
+  padding: 12px 15px;
+  font-size: 15px;
+  font-weight: 550;
+  outline: none;
+}
+.channel-create textarea { resize: vertical; }
+.channel-handle { display: flex; align-items: center; gap: 4px; }
+.channel-handle input { flex: 1; min-width: 0; outline: none; }
+.channel-create form > label > :is(input,textarea):focus, .channel-handle:focus-within {
+  border-color: var(--pine);
+  box-shadow: 0 0 0 3px #26756b1a;
+}
+.channel-options { display: flex; gap: 10px; margin-top: 6px; }
+.channel-options label { flex: 1; cursor: pointer; height: 44px; border-radius: 14px; border: 1px solid #8fa69b; }
+.channel-options label:has(:checked) { background: #ddf1e9; color: #19544c; border-color: var(--pine); }
+.channel-photo:focus-within, .channel-options label:has(:focus-visible) { outline: 3px solid #e98d57; outline-offset: 2px; }
+.channel-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 10px;
+  padding: 16px 22px;
+  background: #fffefa;
+  border-bottom: 1px solid #edece3;
+}
+.channel-head > div:first-child { flex: 1 1 190px; }
+.channel-head > div:last-child { margin-left: auto; }
+.channel-body { flex: 1; min-height: 0; overflow-y: auto; padding: 24px max(18px, (100% - 672px) / 2); }
+.channel-post { padding: 20px; border-radius: 23px; background: white; box-shadow: 0 2px 8px #6649220a, 0 1px 2px #6649220c; }
+.channel-post [aria-pressed=true] { box-shadow: inset 0 0 0 1px #88bead; }
+.channel-publish { margin: 0 max(16px, (100% - 672px) / 2) 22px; padding: 8px; border-radius: 22px; background: #fffefa; box-shadow: 0 5px 20px #23493f10; }
+@container (max-width: 520px) {
+  .channel-head { padding: 12px; }
+  .channel-head > div:first-child { gap: 7px; flex-basis: 156px; }
+  .channel-head > div:last-child { gap: 4px; }
+  .channel-head > div:last-child button { padding-inline: 9px; }
+  .channel-head > div:last-child button span { display: none; }
+  .channel-create form { margin-top: 12px; gap: 15px; }
+  .channel-post { padding: 16px; }
+}
+@media (max-height: 750px) {
+  .channel-create form { margin-top: 10px; gap: 14px; }
+}
+@media (max-width: 767px) {
+  .channel-scene { background-size: 100% min(44vw, 230px), cover; }
+  .channel-create { padding: 12px 18px 24px; }
+}

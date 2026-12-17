@@ -142,9 +142,9 @@ export const privacySettings = pgTable("privacy_settings", {
   onlineVis: visibilityEnum("online_vis").notNull().default("everyone"),
   profilePhotoVis: visibilityEnum("profile_photo_vis")
     .notNull()
-    .default("contacts"),
+    .default("everyone"),
   aboutVis: visibilityEnum("about_vis").notNull().default("contacts"),
-  storiesVis: visibilityEnum("stories_vis").notNull().default("contacts"),
+  storiesVis: visibilityEnum("stories_vis").notNull().default("everyone"),
   groupsAddVis: visibilityEnum("groups_add_vis").notNull().default("everyone"),
   liveLocationVis: visibilityEnum("live_location_vis")
     .notNull()
@@ -152,7 +152,7 @@ export const privacySettings = pgTable("privacy_settings", {
   readReceipts: boolean("read_receipts").notNull().default(true),
   typingIndicator: boolean("typing_indicator").notNull().default(true),
   defaultDisappearSec: integer("default_disappear_sec"),
-  analyticsEnabled: boolean("analytics_enabled").notNull().default(true),
+  analyticsEnabled: boolean("analytics_enabled").notNull().default(false),
   updatedAt: timestamp("updated_at", { withTimezone: true })
     .notNull()
     .defaultNow(),

@@ -1,7 +1,12 @@
 import { ArrowRight, ChevronLeft, Search, UsersRound } from "lucide-react";
-import { FormEvent, useState } from "react";
-import { ApiError, createOrOpenDirectConversation } from "../../../lib/api";
+import { FormEvent, useEffect, useState } from "react";
+import {
+  ApiError,
+  createOrOpenDirectConversation,
+  searchUsers,
+} from "../../../lib/api";
 import type { ConversationSummary } from "../../../types/messaging";
+import type { UserSearchResult } from "../../../types/social";
 import type { ContactListItem } from "../ContactList";
 import { UserAvatar } from "../UserAvatar";
 
@@ -28,9 +33,39 @@ export function NewChatPanel({
 }: NewChatPanelProps) {
   const [query, setQuery] = useState("");
   const [submitting, setSubmitting] = useState(false);
+  const [userResults, setUserResults] = useState<UserSearchResult[]>([]);
+  const [searchingUsers, setSearchingUsers] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   const cleanedQuery = query.trim().toLowerCase().replace(/^@/, "");
+
+  useEffect(() => {
+    if (isPreview || cleanedQuery.length < 2) {
+      setUserResults([]);
+      setSearchingUsers(false);
+      return;
+    }
+
+    let cancelled = false;
+    setSearchingUsers(true);
+    const timer = window.setTimeout(() => {
+      searchUsers(cleanedQuery)
+        .then((res) => {
+          if (!cancelled) setUserResults(res.users);
+        })
+        .catch(() => {
+          if (!cancelled) setUserResults([]);
+        })
+        .finally(() => {
+          if (!cancelled) setSearchingUsers(false);
+        });
+    }, 220);
+
+    return () => {
+      cancelled = true;
+      window.clearTimeout(timer);
+    };
+  }, [cleanedQuery, isPreview]);
 
   const filteredContacts = contacts.filter((c) => {
     if (!cleanedQuery) return true;
@@ -40,6 +75,9 @@ export function NewChatPanel({
       c.username.toLowerCase().includes(cleanedQuery)
     );
   });
+
+  const existingContactIds = new Set(filteredContacts.map((c) => c.id));
+  const extraUsers = userResults.filter((u) => !existingContactIds.has(u.id));
 
   const recentDirectContacts = conversations
     .filter((c) => c.type === "direct" && c.peer)
@@ -73,24 +111,24 @@ export function NewChatPanel({
           type="button"
           onClick={onBack}
           aria-label="Back to chats"
-          className="flex h-9 w-9 items-center justify-center rounded-full text-[#60606A] transition hover:bg-[#F5F5F7] hover:text-[#1D1D22]"
+          className="flex h-9 w-9 items-center justify-center rounded-full text-[#496762] transition hover:bg-[#F2F6F3] hover:text-[#203C39]"
         >
           <ChevronLeft className="h-5 w-5" />
         </button>
-        <h2 className="text-[20px] font-semibold text-[#1D1D22]">New Chat</h2>
+        <h2 className="text-[20px] font-semibold text-[#203C39]">New Chat</h2>
       </div>
 
       {/* Search by username */}
       <form onSubmit={handleStartByUsername} className="px-5 pb-3">
         <div className="relative flex items-center gap-2">
           <div className="relative flex-1">
-            <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-[#85858F]" />
+            <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-[#6D807C]" />
             <input
               type="text"
               value={query}
               onChange={(e) => setQuery(e.target.value)}
               placeholder="Search name or @username"
-              className="h-[44px] w-full rounded-full border border-transparent bg-[#F5F5F7] pl-10 pr-4 text-[13.5px] text-[#1D1D22] placeholder-[#85858F] transition focus:border-[#8B5CF6]/40 focus:bg-white focus:outline-none"
+              className="h-[44px] w-full rounded-full border border-transparent bg-[#F2F6F3] pl-10 pr-4 text-[13.5px] text-[#203C39] placeholder-[#6D807C] transition focus:border-[#26756B]/40 focus:bg-white focus:outline-none"
             />
           </div>
           {cleanedQuery.length >= 2 && (
@@ -99,7 +137,7 @@ export function NewChatPanel({
               disabled={submitting}
               title={`Message @${cleanedQuery}`}
               aria-label={`Message @${cleanedQuery}`}
-              className="flex h-[44px] w-[44px] shrink-0 items-center justify-center rounded-full bg-[#8B5CF6] text-white transition hover:bg-[#7C4DFF] disabled:opacity-50"
+              className="flex h-[44px] w-[44px] shrink-0 items-center justify-center rounded-full bg-[#26756B] text-white transition hover:bg-[#1A655C] disabled:opacity-50"
             >
               <ArrowRight className="h-4 w-4" />
             </button>
@@ -119,16 +157,16 @@ export function NewChatPanel({
           <button
             type="button"
             onClick={onNewGroup}
-            className="flex w-full items-center gap-3.5 rounded-xl px-3 py-3 text-left transition hover:bg-[#F5F5F7]"
+            className="flex w-full items-center gap-3.5 rounded-xl px-3 py-3 text-left transition hover:bg-[#F2F6F3]"
           >
-            <span className="flex h-11 w-11 items-center justify-center rounded-full bg-[#F1EBFF] text-[#7C4DFF]">
+            <span className="flex h-11 w-11 items-center justify-center rounded-full bg-[#DDF1E9] text-[#1A655C]">
               <UsersRound className="h-5 w-5" />
             </span>
             <div>
-              <p className="text-[15px] font-semibold text-[#1D1D22]">
+              <p className="text-[15px] font-semibold text-[#203C39]">
                 New group
               </p>
-              <p className="text-[12.5px] text-[#85858F]">
+              <p className="text-[12.5px] text-[#6D807C]">
                 Create a group with your contacts
               </p>
             </div>
@@ -137,7 +175,7 @@ export function NewChatPanel({
 
         {!cleanedQuery && recentDirectContacts.length > 0 && (
           <section className="mb-3">
-            <h3 className="px-5 py-1.5 text-[11.5px] font-semibold uppercase tracking-wider text-[#85858F]">
+            <h3 className="px-5 py-1.5 text-[11.5px] font-semibold uppercase tracking-wider text-[#6D807C]">
               Recent Contacts
             </h3>
             <ul className="space-y-0.5">
@@ -162,7 +200,7 @@ export function NewChatPanel({
                           }
                         )
                       }
-                      className="mx-2 flex w-[calc(100%-16px)] items-center gap-3.5 rounded-xl px-3 py-2.5 text-left transition hover:bg-[#F5F5F7]"
+                      className="mx-2 flex w-[calc(100%-16px)] items-center gap-3.5 rounded-xl px-3 py-2.5 text-left transition hover:bg-[#F2F6F3]"
                     >
                       <UserAvatar
                         seed={peer.id}
@@ -174,10 +212,10 @@ export function NewChatPanel({
                         statusBorderClass="border-white"
                       />
                       <div className="min-w-0 flex-1">
-                        <p className="truncate text-[14.5px] font-semibold text-[#1D1D22]">
+                        <p className="truncate text-[14.5px] font-semibold text-[#203C39]">
                           {peer.displayName}
                         </p>
-                        <p className="truncate text-[12.5px] text-[#85858F]">
+                        <p className="truncate text-[12.5px] text-[#6D807C]">
                           @{peer.username}
                         </p>
                       </div>
@@ -190,11 +228,11 @@ export function NewChatPanel({
         )}
 
         <section>
-          <h3 className="px-5 py-1.5 text-[11.5px] font-semibold uppercase tracking-wider text-[#85858F]">
+          <h3 className="px-5 py-1.5 text-[11.5px] font-semibold uppercase tracking-wider text-[#6D807C]">
             All Contacts
           </h3>
           {filteredContacts.length === 0 ? (
-            <p className="px-5 py-6 text-center text-[13px] text-[#85858F]">
+            <p className="px-5 py-6 text-center text-[13px] text-[#6D807C]">
               No matching contacts.
             </p>
           ) : (
@@ -207,7 +245,7 @@ export function NewChatPanel({
                     <button
                       type="button"
                       onClick={() => onSelectContact(contact)}
-                      className="mx-2 flex w-[calc(100%-16px)] items-center gap-3.5 rounded-xl px-3 py-2.5 text-left transition hover:bg-[#F5F5F7]"
+                      className="mx-2 flex w-[calc(100%-16px)] items-center gap-3.5 rounded-xl px-3 py-2.5 text-left transition hover:bg-[#F2F6F3]"
                     >
                       <UserAvatar
                         seed={contact.id}
@@ -219,10 +257,10 @@ export function NewChatPanel({
                         statusBorderClass="border-white"
                       />
                       <div className="min-w-0 flex-1">
-                        <p className="truncate text-[14.5px] font-semibold text-[#1D1D22]">
+                        <p className="truncate text-[14.5px] font-semibold text-[#203C39]">
                           {label}
                         </p>
-                        <p className="truncate text-[12.5px] text-[#85858F]">
+                        <p className="truncate text-[12.5px] text-[#6D807C]">
                           @{contact.username}
                         </p>
                       </div>
@@ -233,6 +271,53 @@ export function NewChatPanel({
             </ul>
           )}
         </section>
+
+        {(searchingUsers || extraUsers.length > 0) && (
+          <section className="mt-3">
+            <h3 className="px-5 py-1.5 text-[11.5px] font-semibold uppercase tracking-wider text-[#6D807C]">
+              {searchingUsers ? "Searching people..." : "People"}
+            </h3>
+            <ul className="space-y-0.5">
+              {extraUsers.map((u) => (
+                <li key={u.id}>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      onSelectContact({
+                        id: u.id,
+                        username: u.username,
+                        displayName: u.displayName,
+                        about: null,
+                        avatarBlobId: null,
+                        isOnline: false,
+                        lastSeenAt: null,
+                        nickname: null,
+                        addedAt: "",
+                      })
+                    }
+                    className="mx-2 flex w-[calc(100%-16px)] items-center gap-3.5 rounded-xl px-3 py-2.5 text-left transition hover:bg-[#F2F6F3]"
+                  >
+                    <UserAvatar
+                      seed={u.id}
+                      name={u.displayName}
+                      avatarUrl={avatarMap[u.id]}
+                      size="lg"
+                      statusBorderClass="border-white"
+                    />
+                    <div className="min-w-0 flex-1">
+                      <p className="truncate text-[14.5px] font-semibold text-[#203C39]">
+                        {u.displayName}
+                      </p>
+                      <p className="truncate text-[12.5px] text-[#6D807C]">
+                        @{u.username}
+                      </p>
+                    </div>
+                  </button>
+                </li>
+              ))}
+            </ul>
+          </section>
+        )}
       </div>
     </div>
   );

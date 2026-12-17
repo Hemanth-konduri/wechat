@@ -1,3 +1,4 @@
+import type { Acceptance } from "../components/privacy/Consent";
 import type {
   AuthResponse,
   AvailabilityCheckResponse,
@@ -16,6 +17,7 @@ import type {
   PrivacyExceptionEntry,
   PrivacySettingKey,
   PrivacySettingsData,
+  VisibilityOption,
   SettingsResponse,
   UserPreferencesData,
   UserSearchResult,
@@ -73,6 +75,7 @@ export async function refreshAuthSession(): Promise<AuthResponse | null> {
     try {
       const res = await fetch(`${API_BASE}/api/auth/refresh`, {
         method: "POST",
+        headers: { "X-WeChat-Request": "1" },
         credentials: "include",
       });
       if (!res.ok) {
@@ -97,6 +100,7 @@ export async function apiFetch<T>(
   retryOn401 = true
 ): Promise<T> {
   const headers = new Headers(options.headers);
+  if (path.startsWith("/api/auth/")) headers.set("X-WeChat-Request","1");
   if (options.body && !headers.has("Content-Type")) {
     headers.set("Content-Type", "application/json");
   }
@@ -154,6 +158,7 @@ export function startRegistration(payload: {
   displayName: string;
   email: string;
   password: string;
+  acceptance?: Acceptance;
 }) {
   return apiFetch<OtpChallengeResponse>(
     "/api/auth/register/start",
@@ -176,7 +181,7 @@ export function resendRegistrationOtp(email: string) {
   );
 }
 
-export function verifyRegistrationOtp(payload: { email: string; otp: string }) {
+export function verifyRegistrationOtp(payload: { email: string; otp: string; acceptance: Acceptance }) {
   return apiFetch<AuthResponse>(
     "/api/auth/register/verify",
     {
@@ -187,7 +192,7 @@ export function verifyRegistrationOtp(payload: { email: string; otp: string }) {
   );
 }
 
-export function loginAccount(payload: { identifier: string; password: string }) {
+export function loginAccount(payload: { identifier: string; password: string; acceptance?: Acceptance }) {
   return apiFetch<AuthResponse>(
     "/api/auth/login",
     {
@@ -430,6 +435,7 @@ export function createGroupConversation(payload: {
   description?: string | null;
   memberIds: string[];
   onlyAdminsPost?: boolean;
+  onlyAdminsEdit?: boolean;
 }) {
   return apiFetch<{
     conversation: ConversationSummary;
@@ -445,6 +451,7 @@ export function updateGroupInfo(
   payload: {
     name?: string;
     description?: string | null;
+    iconBlobId?: string | null;
     onlyAdminsPost?: boolean;
     onlyAdminsEdit?: boolean;
   }
@@ -527,6 +534,8 @@ export function fetchConversationMessages(
 }
 
 export function sendEncryptedMessage(payload: {
+  visibility?: import("../types/messaging").CardVisibility;
+  finalize?: { id: string; revision: number };
   conversationId: string;
   clientMsgId: string;
   kind: MessageKind;
@@ -565,6 +574,12 @@ export function deleteEncryptedMessage(messageId: string) {
 
 export function markMessageRead(messageId: string) {
   return apiFetch<{ ok: boolean }>(`/api/messages/${messageId}/read`, {
+    method: "POST",
+  });
+}
+
+export function markConversationRead(conversationId: string) {
+  return apiFetch<{ ok: boolean }>(`/api/conversations/${conversationId}/read`, {
     method: "POST",
   });
 }
@@ -668,7 +683,7 @@ export function updateProfileAvatar(avatarBlobId: string | null) {
 }
 
 export function fetchAllowedStoryViewers() {
-  return apiFetch<{ viewerIds: string[] }>("/api/stories/allowed-viewers");
+  return apiFetch<{ viewerIds: string[]; visibility: VisibilityOption }>("/api/stories/allowed-viewers");
 }
 
 export function fetchStories() {
@@ -687,6 +702,24 @@ export function publishEncryptedStory(payload: {
       body: JSON.stringify(payload),
     }
   );
+}
+
+export function updateStory(id: string, previous: string, captionCt: string) {
+  return apiFetch<{ ok: boolean }>(`/api/stories/${id}`, {
+    method: "PATCH", body: JSON.stringify({ previous, captionCt }),
+  });
+}
+
+export interface StoryActivity {
+  liked: boolean;
+  likes: string[];
+  vote: number | null;
+  votes: number[];
+}
+
+export function storyActivity(id: string, change?: { liked: boolean } | { vote: number }) {
+  return apiFetch<StoryActivity>(`/api/stories/${id}/activity`,
+    change ? { method: "POST", body: JSON.stringify(change) } : {});
 }
 
 export function markStoryViewed(storyId: string) {
@@ -710,6 +743,7 @@ export function createChannel(payload: {
   handle: string;
   name: string;
   description?: string | null;
+  iconBlobId?: string | null;
   isPublic?: boolean;
 }) {
   return apiFetch<{ channel: ChannelSummary }>("/api/channels", {

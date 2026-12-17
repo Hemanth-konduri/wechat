@@ -19,18 +19,15 @@ export function PasswordInput({
       <input
         id={id}
         type={visible ? "text" : "password"}
-        className={`w-full border-0 border-b bg-transparent py-2.5 pr-9 text-base text-neutral-900 placeholder-neutral-400 transition-colors duration-200 focus:outline-none sm:text-[15px] motion-reduce:transition-none ${
-          hasError
-            ? "border-rose-400 focus:border-rose-600"
-            : "border-neutral-300 focus:border-[#161618]"
-        } ${className}`}
+        aria-invalid={hasError}
+        className={`auth-input auth-password ${className}`}
         {...props}
       />
       <button
         type="button"
         onClick={() => setVisible((prev) => !prev)}
         aria-label={visible ? "Hide password" : "Show password"}
-        className="absolute inset-y-0 right-0 flex items-center pl-2 text-neutral-400 transition-colors hover:text-neutral-700 focus:outline-none"
+        className="auth-reveal"
       >
         {visible ? (
           <svg

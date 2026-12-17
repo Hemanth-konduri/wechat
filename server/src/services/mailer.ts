@@ -60,7 +60,7 @@ function renderOtpEmailHtml(params: {
           <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="max-width:480px;background-color:#ffffff;border:1px solid #e5e7eb;border-radius:16px;padding:36px 32px;">
             <tr>
               <td style="padding-bottom:24px;">
-                <span style="display:inline-block;font-size:15px;font-weight:700;letter-spacing:-0.02em;color:#111827;">WeChat</span>
+                <span style="display:inline-block;font-size:15px;font-weight:700;letter-spacing:-0.02em;color:#111827;">Breev</span>
               </td>
             </tr>
             <tr>
@@ -102,19 +102,19 @@ export async function sendOtpEmail(params: {
   code: string;
 }): Promise<void> {
   const transporter = getTransporter();
-  const fromAddress = env.SMTP_FROM || `WeChat <${env.SMTP_USER}>`;
+  const fromAddress = env.SMTP_FROM || `Breev <${env.SMTP_USER}>`;
   const greetingName = params.displayName ? `Hi ${params.displayName},` : "Hi,";
 
   const isRegister = params.purpose === "register";
   const subject = isRegister
-    ? `${params.code} is your WeChat verification code`
-    : `${params.code} is your WeChat password reset code`;
+    ? `${params.code} is your Breev verification code`
+    : `${params.code} is your Breev password reset code`;
 
   const html = renderOtpEmailHtml({
     title: isRegister ? "Verify your email address" : "Reset your password",
     greeting: greetingName,
     bodyText: isRegister
-      ? "Enter the 6-digit verification code below to finish creating your WeChat account."
+      ? "Enter the 6-digit verification code below to finish creating your Breev account."
       : "Enter the 6-digit verification code below to verify your identity and set a new password.",
     code: params.code,
     footerText: isRegister
@@ -123,8 +123,8 @@ export async function sendOtpEmail(params: {
   });
 
   const text = isRegister
-    ? `${greetingName}\n\nYour WeChat verification code is: ${params.code}\nThis code expires in 5 minutes.\n`
-    : `${greetingName}\n\nYour WeChat password reset code is: ${params.code}\nThis code expires in 5 minutes.\n`;
+    ? `${greetingName}\n\nYour Breev verification code is: ${params.code}\nThis code expires in 5 minutes.\n`
+    : `${greetingName}\n\nYour Breev password reset code is: ${params.code}\nThis code expires in 5 minutes.\n`;
 
   try {
     await transporter.sendMail({
@@ -141,4 +141,14 @@ export async function sendOtpEmail(params: {
       502
     );
   }
+}
+
+/** The review inbox receives a reference only. Request details stay in the authenticated queue. */
+export async function notifyPrivacyTeam(reference:string) {
+  await getTransporter().sendMail({
+    from:env.SMTP_FROM || `Breev <${env.SMTP_USER}>`,
+    to:env.PRIVACY_EMAIL,
+    subject:"New Breev privacy request",
+    text:`A privacy request is awaiting review. Look up reference ${reference} in the privacy_requests queue.`,
+  });
 }

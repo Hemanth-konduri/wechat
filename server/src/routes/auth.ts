@@ -1,3 +1,4 @@
+import { submitWithoutSession } from "./rights";
 import { Request, Response, Router } from "express";
 import { and, desc, eq, gt, isNull, or } from "drizzle-orm";
 import { z } from "zod";
@@ -5,6 +6,7 @@ import { env } from "../config/env";
 import { db, withUserTx } from "../db";
 import {
   auditLog,
+  emailOtps,
   presence,
   privacySettings,
   sessions,
@@ -65,6 +67,35 @@ const loginRateLimit = createRateLimiter({
   message: "Too many sign-in attempts. Please wait a moment.",
 });
 
+const acceptance = z.object({
+  termsAccepted: z.literal(true),
+  serviceConsent: z.literal(true),
+  termsVersion: z.literal("2026-12-17"),
+  privacyVersion: z.literal("2026-12-17"),
+}).strict();
+
+authRouter.use((req,res,next)=>{
+  res.set("Cache-Control","no-store");
+  if(req.method!=="GET" && req.method!=="HEAD"){
+    const origin=req.get("Origin");
+    const local=env.NODE_ENV!=="production" && /^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(origin || "");
+    if(origin ? origin!==new URL(env.CLIENT_URL).origin && !local : req.get("X-WeChat-Request")!=="1"){
+      res.status(403).json({error:"Request origin not allowed."});return;
+    }
+  }
+  next();
+});
+authRouter.use(["/check-email","/check-username"],createRateLimiter({
+  windowMs:60000,maxRequests:45,keyPrefix:"availability"
+}));
+authRouter.use("/refresh",createRateLimiter({windowMs:60000,maxRequests:60,keyPrefix:"refresh"}));
+authRouter.use("/register/verify",(req,res,next)=>{
+  if(!acceptance.safeParse(req.body?.acceptance).success){
+    res.status(400).json({error:"Review the current Privacy Policy and Terms, then confirm both choices."});return;
+  }
+  next();
+});
+
 const emailSchema = z
   .string()
   .trim()
@@ -73,6 +104,7 @@ const emailSchema = z
   .max(254, "Email address is too long");
 
 const registerStartSchema = z.object({
+  acceptance: acceptance.optional(),
   username: usernameSchema,
   displayName: z
     .string()
@@ -89,10 +121,12 @@ const verifyOtpSchema = z.object({
     .string()
     .trim()
     .regex(/^\d{6}$/, "Enter the 6-digit verification code"),
+  acceptance,
 });
 
 const loginSchema = z
   .object({
+    acceptance: acceptance.optional(),
     identifier: z.string().trim().min(1).optional(),
     username: z.string().trim().min(1).optional(),
     password: z.string().min(1, "Password is required"),
@@ -261,6 +295,8 @@ authRouter.post(
           username,
           displayName,
           passwordHash,
+          acceptance: parsed.data.acceptance,
+          acceptedAt: new Date().toISOString(),
         },
       });
 
@@ -462,7 +498,12 @@ authRouter.post(
       );
 
       const session = await withUserTx(createdUser.id, async (tx) => {
-        await tx.insert(privacySettings).values({ userId: createdUser.id });
+        await tx.insert(privacySettings).values({
+          userId: createdUser.id,
+          analyticsEnabled: false,
+          profilePhotoVis: "everyone",
+          storiesVis: "everyone",
+        });
         await tx.insert(userSettings).values({ userId: createdUser.id });
         await tx.insert(presence).values({
           userId: createdUser.id,
@@ -484,7 +525,7 @@ authRouter.post(
           userId: createdUser.id,
           event: "register_ok",
           ipHash,
-          meta: { sessionId: newSession.id, deviceLabel, emailVerified: true },
+          meta: { sessionId: newSession.id, deviceLabel, emailVerified: true, acceptance: parsed.data.acceptance, acceptedAt: new Date().toISOString() },
         });
 
         return newSession;
@@ -523,7 +564,8 @@ authRouter.post(
   }
 );
 
-authRouter.post("/login", loginRateLimit, async (req: Request, res: Response) => {
+function authenticate(requestOnly:boolean) {
+ return async (req: Request, res: Response) => {
   const parsed = loginSchema.safeParse(req.body);
   if (!parsed.success) {
     res.status(400).json({
@@ -606,6 +648,10 @@ authRouter.post("/login", loginRateLimit, async (req: Request, res: Response) =>
       return;
     }
 
+    if(requestOnly){
+      await submitWithoutSession(res,user.id,req.body);
+      return;
+    }
     const { token: refreshToken, hash: refreshHash } = createRefreshToken(
       user.id
     );
@@ -639,7 +685,7 @@ authRouter.post("/login", loginRateLimit, async (req: Request, res: Response) =>
         userId: user.id,
         event: "login_ok",
         ipHash,
-        meta: { sessionId: newSession.id, deviceLabel },
+        meta: { sessionId: newSession.id, deviceLabel, acceptance: parsed.data.acceptance, acceptedAt: new Date().toISOString() },
       });
 
       return newSession;
@@ -660,7 +706,10 @@ authRouter.post("/login", loginRateLimit, async (req: Request, res: Response) =>
     console.error("Login error:", err);
     res.status(500).json({ error: "Unable to sign in" });
   }
-});
+ };
+}
+authRouter.post("/login",loginRateLimit,authenticate(false));
+authRouter.post("/privacy-request",loginRateLimit,authenticate(true));
 
 authRouter.post(
   "/forgot-password/start",
@@ -689,9 +738,7 @@ authRouter.post(
         .limit(1);
 
       if (!user || !user.isActive) {
-        res.status(404).json({
-          error: "No active account is registered with this email address",
-        });
+        res.json({ok:true, email, expiresInSeconds:300, cooldownSeconds:60});
         return;
       }
 
@@ -814,7 +861,12 @@ authRouter.post(
     try {
       const passwordHash = await hashPassword(newPassword);
 
-      await db
+      const changed = await withUserTx(tokenPayload.sub, async (tx) => {
+        const [used] = await tx.update(emailOtps).set({ invalidatedAt:new Date() })
+          .where(and(eq(emailOtps.id, tokenPayload.otpId), eq(emailOtps.purpose,"password_reset"),
+            eq(emailOtps.emailHash,hashEmail(tokenPayload.email)),isNull(emailOtps.invalidatedAt))).returning({id:emailOtps.id});
+        if (!used) return false;
+        await tx
         .update(users)
         .set({
           passwordHash,
@@ -824,7 +876,6 @@ authRouter.post(
         })
         .where(eq(users.id, tokenPayload.sub));
 
-      await withUserTx(tokenPayload.sub, async (tx) => {
         await tx
           .update(sessions)
           .set({ revokedAt: new Date() })
@@ -841,7 +892,9 @@ authRouter.post(
           ipHash,
           meta: { otpId: tokenPayload.otpId },
         });
+        return true;
       });
+      if (!changed) {res.status(401).json({error:"Request a new password reset code."});return;}
 
       res.clearCookie(REFRESH_COOKIE_NAME, { path: "/api/auth" });
       res.status(200).json({ ok: true });
@@ -889,7 +942,7 @@ authRouter.post("/refresh", async (req: Request, res: Response) => {
             gt(sessions.expiresAt, now)
           )
         )
-        .limit(1);
+        .limit(1).for("update");
 
       if (!existingSession) {
         return null;

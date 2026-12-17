@@ -1,8 +1,9 @@
-import { and, eq, isNull } from "drizzle-orm";
+import { and, eq, inArray, isNull } from "drizzle-orm";
 import { db, withUserTx } from "../db";
 import {
   contacts,
   conversationMembers,
+  conversations,
   messageRecipients,
   presence,
 } from "../db/schema";
@@ -22,7 +23,7 @@ async function broadcastPresenceToContacts(
   lastSeenAt: string | null
 ) {
   try {
-    const [targetPrivacy, contactRows] = await Promise.all([
+    const [targetPrivacy, contactRows, myDirectConvs] = await Promise.all([
       getUserPrivacySettings(userId),
       db
         .select({ contactId: contacts.contactId })
@@ -30,19 +31,54 @@ async function broadcastPresenceToContacts(
         .where(
           and(eq(contacts.ownerId, userId), eq(contacts.status, "accepted"))
         ),
+      db
+        .select({ conversationId: conversationMembers.conversationId })
+        .from(conversationMembers)
+        .innerJoin(
+          conversations,
+          eq(conversations.id, conversationMembers.conversationId)
+        )
+        .where(
+          and(
+            eq(conversationMembers.userId, userId),
+            eq(conversations.type, "direct"),
+            isNull(conversationMembers.leftAt)
+          )
+        ),
     ]);
 
-    for (const row of contactRows) {
-      if (!isUserOnline(row.contactId)) continue;
+    const recipientIds = new Set<string>(contactRows.map((r) => r.contactId));
+
+    if (myDirectConvs.length > 0) {
+      const convIds = myDirectConvs.map((c) => c.conversationId);
+      const peers = await db
+        .select({ userId: conversationMembers.userId })
+        .from(conversationMembers)
+        .where(
+          and(
+            inArray(conversationMembers.conversationId, convIds),
+            isNull(conversationMembers.leftAt)
+          )
+        );
+
+      for (const p of peers) {
+        if (p.userId !== userId) {
+          recipientIds.add(p.userId);
+        }
+      }
+    }
+
+    for (const targetUserId of recipientIds) {
+      if (!isUserOnline(targetUserId)) continue;
 
       const [canOnline, canLastSeen] = await Promise.all([
-        canViewSetting(row.contactId, userId, "online", targetPrivacy),
-        canViewSetting(row.contactId, userId, "last_seen", targetPrivacy),
+        canViewSetting(targetUserId, userId, "online", targetPrivacy),
+        canViewSetting(targetUserId, userId, "last_seen", targetPrivacy),
       ]);
 
       if (!canOnline && !canLastSeen) continue;
 
-      io.to(`user:${row.contactId}`).emit("presence_update", {
+      io.to(`user:${targetUserId}`).emit("presence_update", {
         userId,
         isOnline: canOnline ? isOnline : false,
         lastSeenAt: canLastSeen ? lastSeenAt : null,

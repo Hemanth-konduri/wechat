@@ -31,7 +31,7 @@ export function ChatLayout({
   onSelectSection,
 }: ChatLayoutProps) {
   return (
-    <div className="app-shell text-[#1D1D22]">
+    <div className="app-shell text-[#203C39]">
       {leftRail}
 
       <div className="main-surface">
@@ -42,19 +42,19 @@ export function ChatLayout({
       {showMobileBottomNav && (
         <nav
           aria-label="Mobile navigation"
-          className="fixed bottom-0 left-0 right-0 z-30 flex h-16 items-center justify-around border-t border-[#ECECEF] bg-[#F5F5F7]/95 px-1 backdrop-blur-xs md:hidden"
+          className="fixed bottom-0 left-0 right-0 z-30 flex h-16 items-center justify-around border-t border-[#E7EDE9] bg-[#F2F6F3]/95 px-1 backdrop-blur-xs md:hidden"
         >
           <button
             type="button"
             onClick={() => onSelectSection("chats")}
             className={`relative flex flex-col items-center gap-0.5 rounded-xl px-2.5 py-1.5 text-[10.5px] font-medium ${
-              activeNav === "chats" ? "text-[#7C4DFF]" : "text-[#6E6E78]"
+              activeNav === "chats" ? "text-[#1A655C]" : "text-[#526B67]"
             }`}
           >
             <MessageSquare className="h-5 w-5" />
             <span>Chats</span>
             {totalUnreadCount > 0 && (
-              <span className="absolute right-1 top-0.5 flex h-4 min-w-[16px] items-center justify-center rounded-full bg-[#8B5CF6] px-1 text-[9px] font-bold text-white">
+              <span className="absolute right-1 top-0.5 flex h-4 min-w-[16px] items-center justify-center rounded-full bg-[#26756B] px-1 text-[9px] font-bold text-white">
                 {totalUnreadCount > 9 ? "9+" : totalUnreadCount}
               </span>
             )}
@@ -64,7 +64,7 @@ export function ChatLayout({
             type="button"
             onClick={() => onSelectSection("contacts")}
             className={`flex flex-col items-center gap-0.5 rounded-xl px-2.5 py-1.5 text-[10.5px] font-medium ${
-              activeNav === "contacts" ? "text-[#7C4DFF]" : "text-[#6E6E78]"
+              activeNav === "contacts" ? "text-[#1A655C]" : "text-[#526B67]"
             }`}
           >
             <Users className="h-5 w-5" />
@@ -75,7 +75,7 @@ export function ChatLayout({
             type="button"
             onClick={() => onSelectSection("groups")}
             className={`flex flex-col items-center gap-0.5 rounded-xl px-2.5 py-1.5 text-[10.5px] font-medium ${
-              activeNav === "groups" ? "text-[#7C4DFF]" : "text-[#6E6E78]"
+              activeNav === "groups" ? "text-[#1A655C]" : "text-[#526B67]"
             }`}
           >
             <UsersRound className="h-5 w-5" />
@@ -86,7 +86,7 @@ export function ChatLayout({
             type="button"
             onClick={() => onSelectSection("channels")}
             className={`flex flex-col items-center gap-0.5 rounded-xl px-2.5 py-1.5 text-[10.5px] font-medium ${
-              activeNav === "channels" ? "text-[#7C4DFF]" : "text-[#6E6E78]"
+              activeNav === "channels" ? "text-[#1A655C]" : "text-[#526B67]"
             }`}
           >
             <Radio className="h-5 w-5" />
@@ -97,13 +97,13 @@ export function ChatLayout({
             type="button"
             onClick={() => onSelectSection("stories")}
             className={`relative flex flex-col items-center gap-0.5 rounded-xl px-2.5 py-1.5 text-[10.5px] font-medium ${
-              activeNav === "stories" ? "text-[#7C4DFF]" : "text-[#6E6E78]"
+              activeNav === "stories" ? "text-[#1A655C]" : "text-[#526B67]"
             }`}
           >
             <CircleDot className="h-5 w-5" />
             <span>Stories</span>
             {hasUnseenStories && (
-              <span className="absolute right-2 top-1 h-2 w-2 rounded-full bg-[#8B5CF6]" />
+              <span className="absolute right-2 top-1 h-2 w-2 rounded-full bg-[#26756B]" />
             )}
           </button>
 
@@ -111,7 +111,7 @@ export function ChatLayout({
             type="button"
             onClick={() => onSelectSection("settings")}
             className={`flex flex-col items-center gap-0.5 rounded-xl px-2.5 py-1.5 text-[10.5px] font-medium ${
-              activeNav === "settings" ? "text-[#7C4DFF]" : "text-[#6E6E78]"
+              activeNav === "settings" ? "text-[#1A655C]" : "text-[#526B67]"
             }`}
           >
             <Settings className="h-5 w-5" />

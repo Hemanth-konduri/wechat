@@ -1,4 +1,7 @@
+import dns from "dns";
 import http from "http";
+
+dns.setDefaultResultOrder("ipv4first");
 import { Server } from "socket.io";
 import { createApp } from "./app";
 import { env } from "./config/env";

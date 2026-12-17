@@ -57,9 +57,9 @@ export function UserAvatar({
   size = "md",
   isOnline = false,
   storyRing = "none",
-  ringOffsetClass = "ring-offset-[#F8F8FA]",
+  ringOffsetClass = "ring-offset-[#F4F7F4]",
   unreadCount = 0,
-  statusBorderClass = "border-[#F8F8FA]",
+  statusBorderClass = "border-[#F4F7F4]",
   className = "",
 }: UserAvatarProps) {
   const [blobUrl, setBlobUrl] = useState<string | null>(() =>
@@ -67,7 +67,16 @@ export function UserAvatar({
   );
 
   useEffect(() => {
-    if (!avatarBlobId || avatarUrl) return;
+    if (!avatarBlobId || avatarUrl) {
+      setBlobUrl(null);
+      return;
+    }
+    const cached = avatarBlobUrlCache.get(avatarBlobId);
+    if (cached) {
+      setBlobUrl(cached);
+      return;
+    }
+    setBlobUrl(null);
     let active = true;
     void loadAvatarBlobUrl(avatarBlobId).then((url) => {
       if (active && url) setBlobUrl(url);
@@ -80,9 +89,9 @@ export function UserAvatar({
   const resolvedSrc = avatarUrl || blobUrl;
   const ringClass =
     storyRing === "active"
-      ? `ring-2 ring-[#7C4DFF] ring-offset-2 ${ringOffsetClass}`
+      ? `ring-2 ring-[#1A655C] ring-offset-2 ${ringOffsetClass}`
       : storyRing === "unseen"
-        ? `ring-2 ring-[#8B5CF6] ring-offset-2 ${ringOffsetClass}`
+        ? `ring-2 ring-[#26756B] ring-offset-2 ${ringOffsetClass}`
         : storyRing === "viewed"
           ? `ring-2 ring-[#D4D4DC] ring-offset-2 ${ringOffsetClass}`
           : "";
@@ -113,7 +122,7 @@ export function UserAvatar({
       )}
 
       {unreadCount > 0 && (
-        <span className="absolute -right-1 -top-1 flex h-4 min-w-[16px] items-center justify-center rounded-full bg-[#8B5CF6] px-1 text-[9px] font-bold text-white ring-2 ring-[#F8F8FA]">
+        <span className="absolute -right-1 -top-1 flex h-4 min-w-[16px] items-center justify-center rounded-full bg-[#26756B] px-1 text-[9px] font-bold text-white ring-2 ring-[#F4F7F4]">
           {unreadCount > 9 ? "9+" : unreadCount}
         </span>
       )}

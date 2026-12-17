@@ -7,6 +7,7 @@ interface MediaAttachmentProps {
   media: MediaAttachmentMeta;
   isOwn?: boolean;
   autoLoad?: boolean;
+  onOpenMedia?: () => void;
 }
 
 const decryptedUrlCache = new Map<string, string>();
@@ -15,6 +16,7 @@ export function MediaAttachment({
   media,
   isOwn = false,
   autoLoad = true,
+  onOpenMedia,
 }: MediaAttachmentProps) {
   const [objectUrl, setObjectUrl] = useState<string | null>(
     () => decryptedUrlCache.get(media.blobId) ?? null
@@ -94,7 +96,7 @@ export function MediaAttachment({
         }`}
       >
         <span className="font-semibold">
-          {loading ? "Decrypting..." : "Load attachment"}
+          {loading ? "Loading..." : "Load attachment"}
         </span>
         <span className="truncate opacity-80">
           {media.fileName} ({formatFileSize(media.sizeBytes)})
@@ -130,11 +132,21 @@ export function MediaAttachment({
   if (media.mimeType.startsWith("video/")) {
     return (
       <div className="mb-1.5 space-y-1">
-        <video
-          src={objectUrl}
-          controls
-          className="max-h-64 w-full rounded-xl bg-black"
-        />
+        <div
+          onClick={(e) => {
+            if (onOpenMedia) {
+              e.stopPropagation();
+              onOpenMedia();
+            }
+          }}
+          className={onOpenMedia ? "cursor-pointer" : undefined}
+        >
+          <video
+            src={objectUrl}
+            controls={!onOpenMedia}
+            className="max-h-64 w-full rounded-xl bg-black"
+          />
+        </div>
         <div className="flex items-center justify-between text-[11px] opacity-80">
           <span className="truncate">{media.fileName}</span>
           <a

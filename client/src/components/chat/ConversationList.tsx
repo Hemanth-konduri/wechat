@@ -1,5 +1,6 @@
 import {
   Archive,
+  Heart,
   MoreVertical,
   Search,
   SquarePen,
@@ -7,9 +8,12 @@ import {
   UsersRound,
 } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
+import { searchUsers } from "../../lib/api";
 import type { ConversationSummary } from "../../types/messaging";
+import type { UserSearchResult } from "../../types/social";
 import type { ContactListItem } from "./ContactList";
 import { ConversationRow } from "./ConversationRow";
+import { PanelRowSkeletons } from "./LoadingSkeletons";
 import { UserAvatar } from "./UserAvatar";
 
 export type ChatFilterTab =
@@ -22,11 +26,13 @@ export type ChatFilterTab =
 interface ConversationListProps {
   currentUserId: string;
   conversations: ConversationSummary[];
+  loading?: boolean;
   contacts: ContactListItem[];
   lastPreviews: Record<string, string>;
   avatarMap?: Record<string, string>;
   activeConvId: string | null;
   searchFilter: string;
+  isPreview?: boolean;
   onChangeSearch: (value: string) => void;
   onSelectConversation: (convId: string) => void;
   onStartDirectChat: (contact: ContactListItem) => void;
@@ -39,11 +45,13 @@ interface ConversationListProps {
 export function ConversationList({
   currentUserId,
   conversations,
+  loading = false,
   contacts,
   lastPreviews,
   avatarMap = {},
   activeConvId,
   searchFilter,
+  isPreview = false,
   onChangeSearch,
   onSelectConversation,
   onStartDirectChat,
@@ -54,6 +62,8 @@ export function ConversationList({
 }: ConversationListProps) {
   const [filter, setFilter] = useState<ChatFilterTab>("all");
   const [moreOpen, setMoreOpen] = useState(false);
+  const [userResults, setUserResults] = useState<UserSearchResult[]>([]);
+  const [searchingUsers, setSearchingUsers] = useState(false);
   const moreRef = useRef<HTMLDivElement | null>(null);
 
   useEffect(() => {
@@ -67,6 +77,35 @@ export function ConversationList({
   }, []);
 
   const query = searchFilter.trim().toLowerCase();
+  const cleanedQuery = query.replace(/^@/, "");
+
+  useEffect(() => {
+    if (isPreview || cleanedQuery.length < 2) {
+      setUserResults([]);
+      setSearchingUsers(false);
+      return;
+    }
+
+    let cancelled = false;
+    setSearchingUsers(true);
+    const timer = window.setTimeout(() => {
+      searchUsers(cleanedQuery)
+        .then((res) => {
+          if (!cancelled) setUserResults(res.users);
+        })
+        .catch(() => {
+          if (!cancelled) setUserResults([]);
+        })
+        .finally(() => {
+          if (!cancelled) setSearchingUsers(false);
+        });
+    }, 220);
+
+    return () => {
+      cancelled = true;
+      window.clearTimeout(timer);
+    };
+  }, [cleanedQuery, isPreview]);
 
   const unreadTotalCount = conversations.filter(
     (c) => !c.membership.isArchived && c.unreadCount > 0
@@ -85,10 +124,15 @@ export function ConversationList({
       if (filter === "groups" && conv.type !== "group") return false;
     }
 
-    if (!query) return true;
+    if (!cleanedQuery) return true;
     const title = getTitle(conv).toLowerCase();
+    const peerUsername = (conv.peer?.username || "").toLowerCase();
     const preview = (lastPreviews[conv.id] || "").toLowerCase();
-    return title.includes(query) || preview.includes(query);
+    return (
+      title.includes(cleanedQuery) ||
+      peerUsername.includes(cleanedQuery) ||
+      preview.includes(cleanedQuery)
+    );
   });
 
   const pinnedConversations = visibleConversations.filter(
@@ -98,7 +142,7 @@ export function ConversationList({
     (c) => !c.membership.isPinned
   );
 
-  const matchingContacts = query
+  const matchingContacts = cleanedQuery
     ? contacts.filter((c) => {
         const label = (
           c.nickname ||
@@ -106,10 +150,14 @@ export function ConversationList({
           c.username
         ).toLowerCase();
         return (
-          label.includes(query) || c.username.toLowerCase().includes(query)
+          label.includes(cleanedQuery) ||
+          c.username.toLowerCase().includes(cleanedQuery)
         );
       })
     : [];
+
+  const existingContactIds = new Set(matchingContacts.map((c) => c.id));
+  const extraUsers = userResults.filter((u) => !existingContactIds.has(u.id));
 
   const filterChips: Array<{ id: ChatFilterTab; label: string; count?: number }> =
     [
@@ -121,11 +169,14 @@ export function ConversationList({
     ];
 
   return (
-    <div className="flex h-full flex-col bg-white">
+    <div className="inbox flex h-full flex-col bg-white">
       {/* Panel Header */}
       <div className="flex items-center justify-between gap-2 px-5 pb-3 pt-5">
-        <h2 className="text-[23px] font-semibold tracking-tight text-[#1D1D22]">
+        <h2 className="text-[23px] font-semibold tracking-tight text-[#203C39]">
           Chats
+          <svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#ed895e" strokeWidth="3" strokeLinecap="round">
+            <path d="M4 10 6 3m4 11 7-7m-3 13 7-2" />
+          </svg>
         </h2>
 
         <div className="flex items-center gap-1">
@@ -134,7 +185,7 @@ export function ConversationList({
             onClick={onNewChat}
             aria-label="New conversation"
             title="New conversation"
-            className="flex h-9 w-9 items-center justify-center rounded-full text-[#60606A] transition duration-150 hover:bg-[#F5F5F7] hover:text-[#7C4DFF]"
+            className="flex h-9 w-9 items-center justify-center rounded-full text-[#496762] transition duration-150 hover:bg-[#F2F6F3] hover:text-[#1A655C]"
           >
             <SquarePen className="h-[19px] w-[19px]" strokeWidth={1.9} />
           </button>
@@ -145,22 +196,22 @@ export function ConversationList({
               onClick={() => setMoreOpen((prev) => !prev)}
               aria-label="More options"
               title="More options"
-              className="flex h-9 w-9 items-center justify-center rounded-full text-[#60606A] transition duration-150 hover:bg-[#F5F5F7] hover:text-[#1D1D22]"
+              className="flex h-9 w-9 items-center justify-center rounded-full text-[#496762] transition duration-150 hover:bg-[#F2F6F3] hover:text-[#203C39]"
             >
               <MoreVertical className="h-[19px] w-[19px]" strokeWidth={1.9} />
             </button>
 
             {moreOpen && (
-              <div className="menu-pop absolute right-0 top-10 z-30 w-48 rounded-2xl border border-[#ECECEF] bg-white p-1.5 shadow-lg">
+              <div className="menu-pop absolute right-0 top-10 z-30 w-48 rounded-2xl border border-[#E7EDE9] bg-white p-1.5 shadow-lg">
                 <button
                   type="button"
                   onClick={() => {
                     setMoreOpen(false);
                     onNewGroup();
                   }}
-                  className="flex w-full items-center gap-2.5 rounded-xl px-3 py-2 text-left text-[13px] font-medium text-[#1D1D22] hover:bg-[#F5F5F7]"
+                  className="flex w-full items-center gap-2.5 rounded-xl px-3 py-2 text-left text-[13px] font-medium text-[#203C39] hover:bg-[#F2F6F3]"
                 >
-                  <UsersRound className="h-4 w-4 text-[#7C4DFF]" />
+                  <UsersRound className="h-4 w-4 text-[#1A655C]" />
                   <span>New group</span>
                 </button>
                 <button
@@ -169,9 +220,9 @@ export function ConversationList({
                     setMoreOpen(false);
                     onOpenContacts();
                   }}
-                  className="flex w-full items-center gap-2.5 rounded-xl px-3 py-2 text-left text-[13px] font-medium text-[#1D1D22] hover:bg-[#F5F5F7]"
+                  className="flex w-full items-center gap-2.5 rounded-xl px-3 py-2 text-left text-[13px] font-medium text-[#203C39] hover:bg-[#F2F6F3]"
                 >
-                  <Users className="h-4 w-4 text-[#6E6E78]" />
+                  <Users className="h-4 w-4 text-[#526B67]" />
                   <span>Contacts directory</span>
                 </button>
                 <button
@@ -182,9 +233,9 @@ export function ConversationList({
                       prev === "archived" ? "all" : "archived"
                     );
                   }}
-                  className="flex w-full items-center gap-2.5 rounded-xl px-3 py-2 text-left text-[13px] font-medium text-[#1D1D22] hover:bg-[#F5F5F7]"
+                  className="flex w-full items-center gap-2.5 rounded-xl px-3 py-2 text-left text-[13px] font-medium text-[#203C39] hover:bg-[#F2F6F3]"
                 >
-                  <Archive className="h-4 w-4 text-[#6E6E78]" />
+                  <Archive className="h-4 w-4 text-[#526B67]" />
                   <span>
                     {filter === "archived"
                       ? "Back to all chats"
@@ -200,37 +251,46 @@ export function ConversationList({
       {/* Search Bar */}
       <div className="px-5 pb-3">
         <div className="relative">
-          <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-[#85858F]" />
+          <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-[#6D807C]" />
           <input
             type="text"
             value={searchFilter}
             onChange={(e) => onChangeSearch(e.target.value)}
-            placeholder="Search or start a new chat"
-            className="h-[44px] w-full rounded-full border border-transparent bg-[#F5F5F7] pl-10 pr-4 text-[13.5px] text-[#1D1D22] placeholder-[#85858F] transition focus:border-[#8B5CF6]/40 focus:bg-white focus:outline-none"
+            placeholder="Search chats and people"
+            className="h-[44px] w-full rounded-full border border-transparent bg-[#F2F6F3] pl-10 pr-4 text-[13.5px] text-[#203C39] placeholder-[#6D807C] transition focus:border-[#26756B]/40 focus:bg-white focus:outline-none"
           />
         </div>
       </div>
 
       {/* Filter Chips */}
-      <div className="flex items-center gap-1.5 overflow-x-auto px-5 pb-3 thin-scroll">
+      <div className="chat-filters flex shrink-0 items-center gap-1.5 overflow-x-auto px-5 pb-3">
         {filterChips.map((chip) => {
           const isSelected = filter === chip.id;
           return (
             <button
               key={chip.id}
+              aria-pressed={isSelected}
+              title={chip.label}
+              aria-label={chip.label}
               type="button"
               onClick={() => setFilter(chip.id)}
               className={`inline-flex shrink-0 items-center gap-1.5 rounded-full px-3 py-1.5 text-[12.5px] font-medium transition duration-150 ${
                 isSelected
-                  ? "bg-[#F1EBFF] text-[#7C4DFF]"
-                  : "border border-[#E5E5EA] bg-white text-[#60606A] hover:bg-[#F5F5F7]"
+                  ? "bg-[#DDF1E9] text-[#1A655C]"
+                  : "border border-[#E5E5EA] bg-white text-[#496762] hover:bg-[#F2F6F3]"
               }`}
             >
-              <span>{chip.label}</span>
+              {chip.id === "favourites" ? (
+                <Heart size={16} fill={isSelected ? "currentColor" : "none"} />
+              ) : chip.id === "archived" ? (
+                <Archive size={16} />
+              ) : (
+                <span>{chip.label}</span>
+              )}
               {chip.count !== undefined && chip.count > 0 && (
                 <span
                   className={`text-[11px] font-semibold ${
-                    isSelected ? "text-[#7C4DFF]" : "text-[#85858F]"
+                    isSelected ? "text-[#1A655C]" : "text-[#6D807C]"
                   }`}
                 >
                   {chip.count}
@@ -243,9 +303,27 @@ export function ConversationList({
 
       {/* Scrollable Conversations */}
       <div className="flex-1 overflow-y-auto pb-4 thin-scroll">
-        {visibleConversations.length === 0 && matchingContacts.length === 0 ? (
-          <div className="px-6 py-12 text-center">
-            <p className="text-[14px] font-medium text-[#60606A]">
+        {loading && conversations.length === 0 ? (
+          <PanelRowSkeletons count={6} />
+        ) : visibleConversations.length === 0 &&
+          matchingContacts.length === 0 &&
+          extraUsers.length === 0 &&
+          !searchingUsers ? (
+          <div className="flex flex-col items-center px-6 py-10 text-center">
+            <img
+              src={
+                query
+                  ? "/SVG/No-search-results.svg"
+                  : filter === "archived"
+                    ? "/SVG/Archived-chats.svg"
+                    : filter === "favourites"
+                      ? "/SVG/No-saved-messages.svg"
+                      : "/SVG/No-chats-yet.svg"
+              }
+              alt=""
+              className="mb-3 h-28 w-28 object-contain"
+            />
+            <p className="text-[14px] font-medium text-[#496762]">
               {query
                 ? "No matching conversations"
                 : filter === "archived"
@@ -262,7 +340,7 @@ export function ConversationList({
               <button
                 type="button"
                 onClick={onNewChat}
-                className="mt-2 text-[13px] font-medium text-[#7C4DFF] hover:underline"
+                className="mt-2.5 rounded-full bg-[#DDF1E9] px-4 py-1.5 text-[12.5px] font-semibold text-[#1A655C] transition hover:bg-[#CBE9DE]"
               >
                 Start a new chat
               </button>
@@ -272,7 +350,7 @@ export function ConversationList({
           <div className="space-y-3">
             {pinnedConversations.length > 0 && (
               <section>
-                <h3 className="px-5 py-1.5 text-[11.5px] font-semibold uppercase tracking-wider text-[#85858F]">
+                <h3 className="px-5 py-1.5 text-[11.5px] font-semibold uppercase tracking-wider text-[#6D807C]">
                   Pinned
                 </h3>
                 <ul className="space-y-0.5">
@@ -299,7 +377,7 @@ export function ConversationList({
             {recentConversations.length > 0 && (
               <section>
                 {pinnedConversations.length > 0 && (
-                  <h3 className="px-5 py-1.5 text-[11.5px] font-semibold uppercase tracking-wider text-[#85858F]">
+                  <h3 className="px-5 py-1.5 text-[11.5px] font-semibold uppercase tracking-wider text-[#6D807C]">
                     Recent
                   </h3>
                 )}
@@ -326,7 +404,7 @@ export function ConversationList({
 
             {matchingContacts.length > 0 && (
               <section>
-                <h3 className="px-5 py-1.5 text-[11.5px] font-semibold uppercase tracking-wider text-[#85858F]">
+                <h3 className="px-5 py-1.5 text-[11.5px] font-semibold uppercase tracking-wider text-[#6D807C]">
                   Contacts
                 </h3>
                 <ul className="space-y-0.5">
@@ -340,7 +418,7 @@ export function ConversationList({
                         <button
                           type="button"
                           onClick={() => onStartDirectChat(contact)}
-                          className="mx-2 flex w-[calc(100%-16px)] items-center gap-3 rounded-xl px-3 py-2.5 text-left transition hover:bg-[#F5F5F7]"
+                          className="mx-2 flex w-[calc(100%-16px)] items-center gap-3 rounded-xl px-3 py-2.5 text-left transition hover:bg-[#F2F6F3]"
                         >
                           <UserAvatar
                             seed={contact.id}
@@ -352,10 +430,10 @@ export function ConversationList({
                             statusBorderClass="border-white"
                           />
                           <div className="min-w-0 flex-1">
-                            <p className="truncate text-[14.5px] font-semibold text-[#1D1D22]">
+                            <p className="truncate text-[14.5px] font-semibold text-[#203C39]">
                               {label}
                             </p>
-                            <p className="truncate text-[12.5px] text-[#85858F]">
+                            <p className="truncate text-[12.5px] text-[#6D807C]">
                               @{contact.username}
                             </p>
                           </div>
@@ -363,6 +441,53 @@ export function ConversationList({
                       </li>
                     );
                   })}
+                </ul>
+              </section>
+            )}
+
+            {(searchingUsers || extraUsers.length > 0) && (
+              <section>
+                <h3 className="px-5 py-1.5 text-[11.5px] font-semibold uppercase tracking-wider text-[#6D807C]">
+                  {searchingUsers ? "Searching people..." : "People"}
+                </h3>
+                <ul className="space-y-0.5">
+                  {extraUsers.map((u) => (
+                    <li key={u.id}>
+                      <button
+                        type="button"
+                        onClick={() =>
+                          onStartDirectChat({
+                            id: u.id,
+                            username: u.username,
+                            displayName: u.displayName,
+                            about: null,
+                            avatarBlobId: null,
+                            isOnline: false,
+                            lastSeenAt: null,
+                            nickname: null,
+                            addedAt: "",
+                          })
+                        }
+                        className="mx-2 flex w-[calc(100%-16px)] items-center gap-3 rounded-xl px-3 py-2.5 text-left transition hover:bg-[#F2F6F3]"
+                      >
+                        <UserAvatar
+                          seed={u.id}
+                          name={u.displayName}
+                          avatarUrl={avatarMap[u.id]}
+                          size="lg"
+                          statusBorderClass="border-white"
+                        />
+                        <div className="min-w-0 flex-1">
+                          <p className="truncate text-[14.5px] font-semibold text-[#203C39]">
+                            {u.displayName}
+                          </p>
+                          <p className="truncate text-[12.5px] text-[#6D807C]">
+                            @{u.username}
+                          </p>
+                        </div>
+                      </button>
+                    </li>
+                  ))}
                 </ul>
               </section>
             )}

@@ -24,6 +24,17 @@ export interface MediaAttachmentMeta {
   sizeBytes: number;
 }
 
+export type CardVisibility = "private" | "totals" | "names";
+export type CardResult = {
+  id: string;
+  revision: number;
+  type: "poll" | "event" | "decision";
+  title: string;
+  options: string[];
+  counts: number[];
+  total: number;
+};
+
 export interface PollPayload {
   question: string;
   options: string[];
@@ -63,9 +74,65 @@ export interface LiveLocationPayload extends LocationPayload {
   expiresAt: string;
 }
 
+export interface StoryOverlayLayer {
+  id: string;
+  type: "text" | "sticker";
+  content: string;
+  svgUrl?: string;
+  x: number; // percentage 0-100
+  y: number; // percentage 0-100
+  scale?: number;
+  angle?: number;
+  color?: string;
+  bgPill?: boolean;
+  fontStyle?: "sans" | "serif" | "display" | "mono";
+}
+
+export interface StoryMetadata {
+  duration?: number;
+  editedAt?: string;
+  repliesOff?: boolean;
+  reveal?: boolean;
+  fit?: "cover" | "contain";
+  poll?: { question: string; options: [string, string] };
+  link?: string;
+  question?: string;
+  countdown?: string;
+  drawings?: { points: { x: number; y: number }[]; color: string; size: number }[];
+  mode: "text" | "media" | "voice";
+  bgColor?: string;
+  fontStyle?: "sans" | "serif" | "display" | "mono";
+  heading?: string;
+  overlayText?: string;
+  layers?: StoryOverlayLayer[];
+  filter?: "none" | "warm" | "cool" | "bw" | "vivid" | "vintage";
+  brightness?: number;
+  contrast?: number;
+  saturation?: number;
+  rotation?: number;
+  videoTrimStart?: number;
+  videoTrimEnd?: number;
+  voiceDurationSec?: number;
+  voicePeaks?: number[];
+  musicId?: string;
+  musicTitle?: string;
+}
+
+export interface StickerPayload {
+  id: string;
+  label: string;
+  svgUrl: string;
+}
+
 export interface MessagePlaintextPayload {
   text: string;
   media?: MediaAttachmentMeta;
+  sticker?: StickerPayload;
+  storyMeta?: StoryMetadata;
+  themeInvite?: import("../components/themes/catalog").Theme;
+  visibility?: CardVisibility;
+  result?: CardResult;
+  answer?: { id: string; indexes: number[] };
   poll?: PollPayload;
   pollVote?: PollVotePayload;
   event?: EventPayload;
@@ -80,6 +147,7 @@ export interface ConversationMember {
   username: string;
   displayName: string;
   role: "owner" | "admin" | "member";
+  avatarBlobId?: string | null;
 }
 
 export interface ConversationSummary {

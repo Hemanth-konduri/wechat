@@ -66,10 +66,10 @@ export function ProfileMenu({
           statusBorderClass="border-white"
         />
         <div className="min-w-0 flex-1">
-          <p className="truncate text-[13px] font-semibold text-[#1D1D22]">
+          <p className="truncate text-[13px] font-semibold text-[#203C39]">
             {currentUser.displayName}
           </p>
-          <p className="truncate text-xs text-[#85858F]">
+          <p className="truncate text-xs text-[#6D807C]">
             @{currentUser.username}
           </p>
         </div>
@@ -84,9 +84,9 @@ export function ProfileMenu({
           onClose();
           onOpenSettings();
         }}
-        className="flex w-full items-center gap-2.5 rounded-xl px-2.5 py-2 text-left text-[13px] font-medium text-[#1D1D22] transition duration-150 hover:bg-[#F8F8FA]"
+        className="flex w-full items-center gap-2.5 rounded-xl px-2.5 py-2 text-left text-[13px] font-medium text-[#203C39] transition duration-150 hover:bg-[#F4F7F4]"
       >
-        <Settings className="h-4 w-4 text-[#85858F]" />
+        <Settings className="h-4 w-4 text-[#6D807C]" />
         Profile & settings
       </button>
 
@@ -97,9 +97,9 @@ export function ProfileMenu({
           onClose();
           onOpenSessions();
         }}
-        className="flex w-full items-center gap-2.5 rounded-xl px-2.5 py-2 text-left text-[13px] font-medium text-[#1D1D22] transition duration-150 hover:bg-[#F8F8FA]"
+        className="flex w-full items-center gap-2.5 rounded-xl px-2.5 py-2 text-left text-[13px] font-medium text-[#203C39] transition duration-150 hover:bg-[#F4F7F4]"
       >
-        <Laptop className="h-4 w-4 text-[#85858F]" />
+        <Laptop className="h-4 w-4 text-[#6D807C]" />
         Linked devices
       </button>
 
@@ -110,9 +110,9 @@ export function ProfileMenu({
           onClose();
           onOpenActivity();
         }}
-        className="flex w-full items-center gap-2.5 rounded-xl px-2.5 py-2 text-left text-[13px] font-medium text-[#1D1D22] transition duration-150 hover:bg-[#F8F8FA]"
+        className="flex w-full items-center gap-2.5 rounded-xl px-2.5 py-2 text-left text-[13px] font-medium text-[#203C39] transition duration-150 hover:bg-[#F4F7F4]"
       >
-        <Activity className="h-4 w-4 text-[#85858F]" />
+        <Activity className="h-4 w-4 text-[#6D807C]" />
         Activity & safety
       </button>
 
@@ -123,10 +123,10 @@ export function ProfileMenu({
           onClose();
           onOpenKeys();
         }}
-        className="flex w-full items-center justify-between gap-2.5 rounded-xl px-2.5 py-2 text-left text-[13px] font-medium text-[#1D1D22] transition duration-150 hover:bg-[#F8F8FA]"
+        className="flex w-full items-center justify-between gap-2.5 rounded-xl px-2.5 py-2 text-left text-[13px] font-medium text-[#203C39] transition duration-150 hover:bg-[#F4F7F4]"
       >
         <span className="flex items-center gap-2.5">
-          <ShieldCheck className="h-4 w-4 text-[#85858F]" />
+          <ShieldCheck className="h-4 w-4 text-[#6D807C]" />
           Encryption keys
         </span>
         <span

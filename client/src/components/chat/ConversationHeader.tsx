@@ -1,3 +1,5 @@
+import { useChatTheme } from "../themes/ThemeProvider";
+import { Palette } from "lucide-react";
 import {
   Archive,
   ChevronLeft,
@@ -49,6 +51,7 @@ export function ConversationHeader({
   onOpenKeys,
   onReportPeer,
 }: ConversationHeaderProps) {
+  const themes=useChatTheme();
   const [showSearchBar, setShowSearchBar] = useState(false);
   const [showMoreMenu, setShowMoreMenu] = useState(false);
   const [callNotice, setCallNotice] = useState<string | null>(null);
@@ -89,14 +92,14 @@ export function ConversationHeader({
             : "Direct message";
 
   return (
-    <header className="relative border-b border-[#F0F0F3] bg-white">
+    <header className="relative border-b border-[#E8EFEB] bg-white">
       <div className="flex h-[84px] items-center justify-between gap-3 px-4 sm:px-7 lg:px-9">
         <div className="flex min-w-0 items-center gap-3">
           <button
             type="button"
             onClick={onBack}
             aria-label="Back to conversations"
-            className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-[#1D1D22] transition hover:bg-[#F8F8FA] md:hidden"
+            className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-[#203C39] transition hover:bg-[#F4F7F4] md:hidden"
           >
             <ChevronLeft className="h-5 w-5" />
           </button>
@@ -104,7 +107,11 @@ export function ConversationHeader({
           <UserAvatar
             seed={conversation.id}
             name={title}
-            avatarBlobId={conversation.peer?.avatarBlobId}
+            avatarBlobId={
+              conversation.type === "group"
+                ? conversation.group?.iconBlobId
+                : conversation.peer?.avatarBlobId
+            }
             avatarUrl={avatarUrl}
             size="md"
             isOnline={
@@ -115,12 +122,12 @@ export function ConversationHeader({
           />
 
           <div className="min-w-0">
-            <h1 className="truncate text-[17px] font-semibold leading-tight text-[#1D1D22] sm:text-[18px]">
+            <h1 className="truncate text-[17px] font-semibold leading-tight text-[#203C39] sm:text-[18px]">
               {title}
             </h1>
             <p
               className={`mt-0.5 truncate text-[12px] sm:text-[13px] ${
-                activeTyping.length > 0 ? "text-[#8B5CF6]" : "text-[#85858F]"
+                activeTyping.length > 0 ? "text-[#26756B]" : "text-[#6D807C]"
               }`}
             >
               {subtitle}
@@ -136,7 +143,7 @@ export function ConversationHeader({
             }
             aria-label="Video call"
             title="Video call"
-            className="flex h-9 w-9 items-center justify-center rounded-full bg-[#F8F8FA] text-[#85858F] transition duration-150 hover:bg-[#F1EBFF] hover:text-[#7C4DFF]"
+            className="flex h-9 w-9 items-center justify-center rounded-full bg-[#F4F7F4] text-[#6D807C] transition duration-150 hover:bg-[#DDF1E9] hover:text-[#1A655C]"
           >
             <Video className="h-[18px] w-[18px]" strokeWidth={1.9} />
           </button>
@@ -148,7 +155,7 @@ export function ConversationHeader({
             }
             aria-label="Audio call"
             title="Audio call"
-            className="flex h-9 w-9 items-center justify-center rounded-full bg-[#F8F8FA] text-[#85858F] transition duration-150 hover:bg-[#F1EBFF] hover:text-[#7C4DFF]"
+            className="flex h-9 w-9 items-center justify-center rounded-full bg-[#F4F7F4] text-[#6D807C] transition duration-150 hover:bg-[#DDF1E9] hover:text-[#1A655C]"
           >
             <Phone className="h-[18px] w-[18px]" strokeWidth={1.9} />
           </button>
@@ -165,8 +172,8 @@ export function ConversationHeader({
             title="Search messages"
             className={`flex h-9 w-9 items-center justify-center rounded-full transition duration-150 ${
               showSearchBar
-                ? "bg-[#F1EBFF] text-[#7C4DFF]"
-                : "bg-[#F8F8FA] text-[#85858F] hover:bg-[#F1EBFF] hover:text-[#7C4DFF]"
+                ? "bg-[#DDF1E9] text-[#1A655C]"
+                : "bg-[#F4F7F4] text-[#6D807C] hover:bg-[#DDF1E9] hover:text-[#1A655C]"
             }`}
           >
             <Search className="h-[18px] w-[18px]" strokeWidth={1.9} />
@@ -180,8 +187,8 @@ export function ConversationHeader({
             title="Conversation info"
             className={`flex h-9 items-center justify-center gap-1.5 rounded-full px-3 text-[12px] font-medium transition duration-150 ${
               showInfoPanel
-                ? "bg-[#8B5CF6] text-white"
-                : "bg-[#F8F8FA] text-[#1D1D22] hover:bg-[#F1EBFF] hover:text-[#7C4DFF]"
+                ? "bg-[#26756B] text-white"
+                : "bg-[#F4F7F4] text-[#203C39] hover:bg-[#DDF1E9] hover:text-[#1A655C]"
             }`}
           >
             <Info className="h-[16px] w-[16px]" strokeWidth={1.9} />
@@ -194,7 +201,7 @@ export function ConversationHeader({
               onClick={() => setShowMoreMenu((prev) => !prev)}
               aria-label="More conversation options"
               title="More options"
-              className="flex h-9 w-9 items-center justify-center rounded-full text-[#85858F] transition duration-150 hover:bg-[#F8F8FA] hover:text-[#1D1D22]"
+              className="flex h-9 w-9 items-center justify-center rounded-full text-[#6D807C] transition duration-150 hover:bg-[#F4F7F4] hover:text-[#203C39]"
             >
               <MoreVertical className="h-[18px] w-[18px]" strokeWidth={1.9} />
             </button>
@@ -204,15 +211,17 @@ export function ConversationHeader({
                 role="menu"
                 className="menu-pop absolute right-0 top-11 z-40 w-52 rounded-2xl border border-[#EEEEF2] bg-white p-1.5 shadow-[0_12px_30px_rgba(17,17,24,0.1)]"
               >
+                <button type="button" className="flex w-full items-center gap-2 rounded-xl px-3 py-2 text-sm font-semibold text-[#254b44] hover:bg-[#eff6f1]"
+                  onClick={()=>{setShowMoreMenu(false);themes.open(true);}}><Palette size={16}/>Change theme</button>
                 <button
                   type="button"
                   onClick={() => {
                     setShowMoreMenu(false);
                     onTogglePin();
                   }}
-                  className="flex w-full items-center gap-2.5 rounded-xl px-3 py-2 text-left text-[13px] text-[#1D1D22] hover:bg-[#F8F8FA]"
+                  className="flex w-full items-center gap-2.5 rounded-xl px-3 py-2 text-left text-[13px] text-[#203C39] hover:bg-[#F4F7F4]"
                 >
-                  <Pin className="h-4 w-4 text-[#85858F]" />
+                  <Pin className="h-4 w-4 text-[#6D807C]" />
                   {conversation.membership.isPinned
                     ? "Unpin conversation"
                     : "Pin conversation"}
@@ -224,9 +233,9 @@ export function ConversationHeader({
                     setShowMoreMenu(false);
                     onToggleArchive();
                   }}
-                  className="flex w-full items-center gap-2.5 rounded-xl px-3 py-2 text-left text-[13px] text-[#1D1D22] hover:bg-[#F8F8FA]"
+                  className="flex w-full items-center gap-2.5 rounded-xl px-3 py-2 text-left text-[13px] text-[#203C39] hover:bg-[#F4F7F4]"
                 >
-                  <Archive className="h-4 w-4 text-[#85858F]" />
+                  <Archive className="h-4 w-4 text-[#6D807C]" />
                   {conversation.membership.isArchived
                     ? "Unarchive chat"
                     : "Archive chat"}
@@ -238,9 +247,9 @@ export function ConversationHeader({
                     setShowMoreMenu(false);
                     onOpenGroupModal();
                   }}
-                  className="flex w-full items-center gap-2.5 rounded-xl px-3 py-2 text-left text-[13px] text-[#1D1D22] hover:bg-[#F8F8FA]"
+                  className="flex w-full items-center gap-2.5 rounded-xl px-3 py-2 text-left text-[13px] text-[#203C39] hover:bg-[#F4F7F4]"
                 >
-                  <Settings2 className="h-4 w-4 text-[#85858F]" />
+                  <Settings2 className="h-4 w-4 text-[#6D807C]" />
                   {conversation.type === "group"
                     ? "Group settings"
                     : "Chat settings"}
@@ -252,9 +261,9 @@ export function ConversationHeader({
                     setShowMoreMenu(false);
                     onOpenKeys();
                   }}
-                  className="flex w-full items-center gap-2.5 rounded-xl px-3 py-2 text-left text-[13px] text-[#1D1D22] hover:bg-[#F8F8FA]"
+                  className="flex w-full items-center gap-2.5 rounded-xl px-3 py-2 text-left text-[13px] text-[#203C39] hover:bg-[#F4F7F4]"
                 >
-                  <ShieldCheck className="h-4 w-4 text-[#85858F]" />
+                  <ShieldCheck className="h-4 w-4 text-[#6D807C]" />
                   Security info
                 </button>
 
@@ -278,15 +287,15 @@ export function ConversationHeader({
       </div>
 
       {showSearchBar && (
-        <div className="flex items-center gap-2 border-t border-[#F0F0F3] bg-[#F8F8FA]/70 px-4 py-2 sm:px-7 lg:px-9">
-          <Search className="h-4 w-4 text-[#85858F]" />
+        <div className="flex items-center gap-2 border-t border-[#E8EFEB] bg-[#F4F7F4]/70 px-4 py-2 sm:px-7 lg:px-9">
+          <Search className="h-4 w-4 text-[#6D807C]" />
           <input
             type="text"
             autoFocus
             value={searchQuery}
             onChange={(e) => onSearchQueryChange(e.target.value)}
             placeholder="Search decrypted messages in this conversation..."
-            className="flex-1 bg-transparent text-[13px] text-[#1D1D22] placeholder-[#A1A1AA] focus:outline-none"
+            className="flex-1 bg-transparent text-[13px] text-[#203C39] placeholder-[#A1A1AA] focus:outline-none"
           />
           <button
             type="button"
@@ -295,7 +304,7 @@ export function ConversationHeader({
               setShowSearchBar(false);
             }}
             aria-label="Close message search"
-            className="rounded-full p-1 text-[#85858F] hover:bg-white hover:text-[#1D1D22]"
+            className="rounded-full p-1 text-[#6D807C] hover:bg-white hover:text-[#203C39]"
           >
             <X className="h-4 w-4" />
           </button>
@@ -303,7 +312,7 @@ export function ConversationHeader({
       )}
 
       {callNotice && (
-        <div className="menu-pop absolute right-6 top-[76px] z-30 rounded-xl border border-[#EEEEF2] bg-white px-3.5 py-2 text-xs font-medium text-[#1D1D22] shadow-md">
+        <div className="menu-pop absolute right-6 top-[76px] z-30 rounded-xl border border-[#EEEEF2] bg-white px-3.5 py-2 text-xs font-medium text-[#203C39] shadow-md">
           {callNotice}
         </div>
       )}

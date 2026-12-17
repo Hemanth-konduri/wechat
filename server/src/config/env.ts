@@ -35,6 +35,7 @@ export const env = {
     process.cwd(),
     process.env.MEDIA_STORAGE_DIR || "./uploads"
   ),
+  PRIVACY_EMAIL: process.env.PRIVACY_EMAIL || "kondurihemanth62@gmail.com",
   SMTP_HOST: process.env.SMTP_HOST || "smtp.gmail.com",
   SMTP_PORT: Number(process.env.SMTP_PORT) || 465,
   SMTP_SECURE: process.env.SMTP_SECURE !== "false",

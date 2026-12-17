@@ -160,8 +160,8 @@ export function VoiceMessage({
         aria-label={playing ? "Pause voice message" : "Play voice message"}
         className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-full transition duration-150 ${
           isOwn
-            ? "bg-white text-[#8B5CF6] hover:bg-white/90"
-            : "bg-[#8B5CF6] text-white hover:bg-[#7C4DFF]"
+            ? "bg-white text-[#26756B] hover:bg-white/90"
+            : "bg-[#26756B] text-white hover:bg-[#1A655C]"
         } disabled:opacity-50`}
       >
         {loading ? (
@@ -197,7 +197,7 @@ export function VoiceMessage({
           const heightPx = Math.max(5, Math.round(peak * 22));
           return (
             <span
-              key={idx}
+              key={idx} data-played={active}
               style={{ height: `${heightPx}px` }}
               className={`w-[3px] rounded-full transition-colors duration-150 ${
                 isOwn
@@ -205,8 +205,8 @@ export function VoiceMessage({
                     ? "bg-white"
                     : "bg-white/35"
                   : active
-                    ? "bg-[#8B5CF6]"
-                    : "bg-[#8B5CF6]/28"
+                    ? "bg-[#26756B]"
+                    : "bg-[#26756B]/28"
               }`}
             />
           );
@@ -215,7 +215,7 @@ export function VoiceMessage({
 
       <span
         className={`shrink-0 text-[11px] font-medium tabular-nums ${
-          isOwn ? "text-white/85" : "text-[#85858F]"
+          isOwn ? "text-white/85" : "text-[#6D807C]"
         }`}
       >
         {error

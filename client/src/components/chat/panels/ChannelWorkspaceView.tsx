@@ -23,6 +23,8 @@ import type {
   ChannelPostItem,
   ChannelSummary,
 } from "../../../types/community";
+import { ChannelPostSkeletons } from "../LoadingSkeletons";
+import { followerLabel } from "./ChannelsPanel";
 import { UserAvatar } from "../UserAvatar";
 
 const CHANNEL_REACTIONS = ["👍", "❤️", "🔥", "🎉"];
@@ -58,7 +60,13 @@ export function ChannelWorkspaceView({
   }, [channel]);
 
   const loadPosts = useCallback(async () => {
-    if (isPreview) return;
+    if (isPreview) {
+      if (import.meta.env.DEV) {
+        const { posts } = await import("../../../dev/previewChannels");
+        setPosts(posts.filter((item) => item.channelId === channel.id));
+      }
+      return;
+    }
     setLoading(true);
     setError(null);
     try {
@@ -135,7 +143,7 @@ export function ChannelWorkspaceView({
 
   const handlePublish = async (e: FormEvent) => {
     e.preventDefault();
-    if (!postBody.trim() || isPreview) return;
+    if (publishing || !postBody.trim() || isPreview) return;
     setPublishing(true);
     setError(null);
     try {
@@ -173,16 +181,16 @@ export function ChannelWorkspaceView({
   };
 
   return (
-    <div className="flex h-full flex-col bg-white">
+    <div className="channel-feed channel-scene flex h-full flex-col">
       {/* Header */}
-      <header className="flex h-[84px] shrink-0 items-center justify-between gap-3 border-b border-[#ECECEF] px-4 sm:px-7">
+      <header className="channel-head">
         <div className="flex min-w-0 items-center gap-3">
           {onBack && (
             <button
               type="button"
               onClick={onBack}
               aria-label="Back to channels"
-              className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-[#1D1D22] hover:bg-[#F5F5F7] md:hidden"
+              className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-[#203C39] hover:bg-[#F2F6F3]"
             >
               <ChevronLeft className="h-5 w-5" />
             </button>
@@ -191,15 +199,15 @@ export function ChannelWorkspaceView({
             seed={localChannel.id}
             name={localChannel.name}
             avatarBlobId={localChannel.iconBlobId}
-            size="md"
+            size="lg"
             statusBorderClass="border-white"
           />
           <div className="min-w-0">
-            <h1 className="truncate text-[17px] font-semibold text-[#1D1D22]">
+            <h1 className="truncate text-[19px] font-extrabold text-[#203C39]">
               {localChannel.name}
             </h1>
-            <p className="truncate text-[12.5px] text-[#85858F]">
-              @{localChannel.handle} · {localChannel.followerCount} followers
+            <p className="truncate text-[12.5px] text-[#6D807C]">
+              @{localChannel.handle} · {followerLabel(localChannel.followerCount)}
             </p>
           </div>
         </div>
@@ -208,11 +216,13 @@ export function ChannelWorkspaceView({
           {(localChannel.isOwner || localChannel.isAdmin) && (
             <button
               type="button"
+              aria-label="Insights"
+              aria-expanded={showInsights}
               onClick={() => void handleToggleInsights()}
               className={`flex h-9 items-center gap-1.5 rounded-full px-3 text-[12.5px] font-medium transition ${
                 showInsights
-                  ? "bg-[#F1EBFF] text-[#7C4DFF]"
-                  : "bg-[#F5F5F7] text-[#60606A] hover:text-[#1D1D22]"
+                  ? "bg-[#DDF1E9] text-[#1A655C]"
+                  : "bg-[#F2F6F3] text-[#496762] hover:text-[#203C39]"
               }`}
             >
               <BarChart3 className="h-4 w-4" />
@@ -225,10 +235,10 @@ export function ChannelWorkspaceView({
               type="button"
               onClick={() => void handleMuteToggle()}
               aria-label={localChannel.muted ? "Unmute" : "Mute"}
-              className="flex h-9 w-9 items-center justify-center rounded-full bg-[#F5F5F7] text-[#60606A] hover:text-[#1D1D22]"
+              className="flex h-9 w-9 items-center justify-center rounded-full bg-[#F2F6F3] text-[#496762] hover:text-[#203C39]"
             >
               {localChannel.muted ? (
-                <BellOff className="h-4 w-4 text-[#7C4DFF]" />
+                <BellOff className="h-4 w-4 text-[#1A655C]" />
               ) : (
                 <Bell className="h-4 w-4" />
               )}
@@ -241,8 +251,8 @@ export function ChannelWorkspaceView({
               onClick={() => void handleFollowToggle()}
               className={`rounded-full px-4 py-1.5 text-[12.5px] font-semibold transition ${
                 localChannel.isFollowing
-                  ? "bg-[#F5F5F7] text-[#60606A] hover:bg-[#EAEAEF]"
-                  : "bg-[#8B5CF6] text-white hover:bg-[#7C4DFF]"
+                  ? "bg-[#F2F6F3] text-[#496762] hover:bg-[#EAEAEF]"
+                  : "bg-[#26756B] text-white hover:bg-[#1A655C]"
               }`}
             >
               {localChannel.isFollowing ? "Following" : "Follow"}
@@ -252,7 +262,7 @@ export function ChannelWorkspaceView({
       </header>
 
       {/* Body */}
-      <div className="flex-1 overflow-y-auto px-4 py-5 sm:px-7 thin-scroll">
+      <div className="channel-body thin-scroll">
         {error && (
           <div className="mb-4 rounded-xl bg-rose-50 px-4 py-2.5 text-xs font-medium text-rose-600">
             {error}
@@ -260,42 +270,42 @@ export function ChannelWorkspaceView({
         )}
 
         {localChannel.description && (
-          <div className="mb-5 rounded-2xl bg-[#F5F5F7] px-4 py-3 text-[13px] text-[#60606A]">
+          <div className="mb-5 text-[14px] text-[#496762] [overflow-wrap:anywhere]">
             {localChannel.description}
           </div>
         )}
 
         {showInsights && insights && (
-          <div className="mb-5 grid grid-cols-2 gap-3 rounded-2xl border border-[#ECECEF] bg-[#FAFAFC] p-4 sm:grid-cols-4">
+          <div className="mb-5 grid grid-cols-2 gap-3 rounded-2xl bg-[#DDF1E9] p-4 xl:grid-cols-4">
             <div>
-              <p className="text-[11px] font-medium text-[#85858F]">
+              <p className="text-[11px] font-medium text-[#6D807C]">
                 New Followers (30d)
               </p>
-              <p className="mt-1 text-[18px] font-semibold text-[#1D1D22]">
+              <p className="mt-1 text-[18px] font-semibold text-[#203C39]">
                 {insights.totals.newFollowers}
               </p>
             </div>
             <div>
-              <p className="text-[11px] font-medium text-[#85858F]">
+              <p className="text-[11px] font-medium text-[#6D807C]">
                 Unfollows
               </p>
-              <p className="mt-1 text-[18px] font-semibold text-[#1D1D22]">
+              <p className="mt-1 text-[18px] font-semibold text-[#203C39]">
                 {insights.totals.unfollows}
               </p>
             </div>
             <div>
-              <p className="text-[11px] font-medium text-[#85858F]">
+              <p className="text-[11px] font-medium text-[#6D807C]">
                 Post Views
               </p>
-              <p className="mt-1 text-[18px] font-semibold text-[#1D1D22]">
+              <p className="mt-1 text-[18px] font-semibold text-[#203C39]">
                 {insights.totals.postViews}
               </p>
             </div>
             <div>
-              <p className="text-[11px] font-medium text-[#85858F]">
+              <p className="text-[11px] font-medium text-[#6D807C]">
                 Reactions
               </p>
-              <p className="mt-1 text-[18px] font-semibold text-[#1D1D22]">
+              <p className="mt-1 text-[18px] font-semibold text-[#203C39]">
                 {insights.totals.reactions}
               </p>
             </div>
@@ -303,35 +313,38 @@ export function ChannelWorkspaceView({
         )}
 
         {loading ? (
-          <p className="py-12 text-center text-[13px] text-[#85858F]">
-            Loading channel posts...
-          </p>
+          <ChannelPostSkeletons count={3} />
         ) : posts.length === 0 ? (
-          <p className="py-12 text-center text-[13.5px] text-[#85858F]">
-            No posts in this channel yet.
-          </p>
+          <div className="channel-notice">
+            <img src="/channel-radio.svg" alt="" width="130" />
+            <strong>No updates yet</strong>
+            <p>{localChannel.isAdmin || localChannel.isOwner
+              ? "Write your first post below."
+              : "New posts will appear here."}</p>
+          </div>
         ) : (
           <div className="mx-auto max-w-2xl space-y-4">
             {posts.map((post) => (
               <article
                 key={post.id}
-                className="rounded-2xl border border-[#ECECEF] bg-white p-4"
+                className="channel-post"
               >
                 <div className="flex items-center justify-between gap-2">
-                  <div className="flex items-center gap-2">
-                    <span className="text-[13.5px] font-semibold text-[#1D1D22]">
-                      {post.authorDisplayName}
-                    </span>
-                    <span className="text-[11.5px] text-[#85858F]">
-                      {new Date(post.createdAt).toLocaleString()}
-                    </span>
+                  <div className="flex min-w-0 items-center gap-2.5">
+                    <UserAvatar seed={post.authorId} name={post.authorDisplayName} size="sm" />
+                    <div className="min-w-0">
+                      <strong className="block truncate text-sm">{post.authorDisplayName}</strong>
+                      <time dateTime={post.createdAt} className="block text-xs text-[#59736c]">
+                        {new Date(post.createdAt).toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" })}
+                      </time>
+                    </div>
                   </div>
                   {(localChannel.isOwner || localChannel.isAdmin) && (
                     <button
                       type="button"
                       onClick={() => void handleDeletePost(post.id)}
                       aria-label="Delete post"
-                      className="rounded-full p-1.5 text-[#85858F] hover:bg-rose-50 hover:text-rose-600"
+                      className="rounded-full p-1.5 text-[#6D807C] hover:bg-rose-50 hover:text-rose-600"
                     >
                       <Trash2 className="h-3.5 w-3.5" />
                     </button>
@@ -339,7 +352,7 @@ export function ChannelWorkspaceView({
                 </div>
 
                 {post.body && (
-                  <p className="mt-2 whitespace-pre-wrap text-[14px] leading-relaxed text-[#1D1D22]">
+                  <p className="mt-3 whitespace-pre-wrap [overflow-wrap:anywhere] text-[15px] leading-relaxed text-[#203C39]">
                     {post.body}
                   </p>
                 )}
@@ -351,12 +364,13 @@ export function ChannelWorkspaceView({
                     return (
                       <button
                         key={emoji}
+                        aria-pressed={active}
                         type="button"
                         onClick={() => void handleReact(post, emoji)}
-                        className={`inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[12px] transition ${
+                        className={`inline-flex items-center gap-1 rounded-full px-2.5 py-1.5 text-[13px] transition ${
                           active
-                            ? "bg-[#F1EBFF] text-[#7C4DFF]"
-                            : "bg-[#F5F5F7] text-[#60606A] hover:bg-[#EAEAEF]"
+                            ? "bg-[#DDF1E9] text-[#1A655C]"
+                            : "bg-[#F2F6F3] text-[#496762] hover:bg-[#EAEAEF]"
                         }`}
                       >
                         <span>{emoji}</span>
@@ -375,21 +389,23 @@ export function ChannelWorkspaceView({
       {(localChannel.isOwner || localChannel.isAdmin) && (
         <form
           onSubmit={handlePublish}
-          className="border-t border-[#ECECEF] bg-white px-4 py-3 sm:px-7"
+          className="channel-publish"
         >
           <div className="mx-auto flex max-w-2xl items-center gap-2">
             <input
               type="text"
               value={postBody}
               onChange={(e) => setPostBody(e.target.value)}
-              placeholder="Broadcast an update to followers..."
-              className="h-[44px] flex-1 rounded-full bg-[#F5F5F7] px-4 text-[13.5px] text-[#1D1D22] placeholder-[#85858F] focus:outline-none"
+              aria-label="Channel post"
+              maxLength={4000}
+              placeholder="Share an update…"
+              className="h-[44px] min-w-0 flex-1 bg-transparent px-3 text-[15px] text-[#203C39] placeholder-[#6D807C] focus:outline-none"
             />
             <button
               type="submit"
-              disabled={publishing || !postBody.trim()}
+              disabled={publishing || !postBody.trim() || isPreview}
               aria-label="Publish post"
-              className="flex h-[44px] w-[44px] shrink-0 items-center justify-center rounded-full bg-[#8B5CF6] text-white transition hover:bg-[#7C4DFF] disabled:opacity-50"
+              className="flex h-[44px] w-[44px] shrink-0 items-center justify-center rounded-2xl bg-[#26756B] text-white transition hover:bg-[#1A655C] disabled:opacity-50"
             >
               <Send className="h-4 w-4" />
             </button>

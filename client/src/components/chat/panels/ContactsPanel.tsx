@@ -19,6 +19,7 @@ import type {
   UserSearchResult,
 } from "../../../types/social";
 import type { ContactListItem } from "../ContactList";
+import { PanelRowSkeletons } from "../LoadingSkeletons";
 import { UserAvatar } from "../UserAvatar";
 
 interface ContactsPanelProps {
@@ -72,7 +73,7 @@ export function ContactsPanel({
   }, [loadOverview]);
 
   const effectiveContacts =
-    overview.contacts.length > 0 ? overview.contacts : contacts;
+    onContactsUpdated || isPreview ? contacts : overview.contacts;
 
   const groupedContacts = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
@@ -172,11 +173,11 @@ export function ContactsPanel({
               setError(null);
             }}
             aria-label="Back to contacts"
-            className="flex h-9 w-9 items-center justify-center rounded-full text-[#60606A] transition hover:bg-[#F5F5F7] hover:text-[#1D1D22]"
+            className="flex h-9 w-9 items-center justify-center rounded-full text-[#496762] transition hover:bg-[#F2F6F3] hover:text-[#203C39]"
           >
             <ChevronLeft className="h-5 w-5" />
           </button>
-          <h2 className="text-[20px] font-semibold text-[#1D1D22]">
+          <h2 className="text-[20px] font-semibold text-[#203C39]">
             Add Contact
           </h2>
         </div>
@@ -184,19 +185,19 @@ export function ContactsPanel({
         <form onSubmit={handleSearchUsers} className="px-5 pb-3">
           <div className="relative flex items-center gap-2">
             <div className="relative flex-1">
-              <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-[#85858F]" />
+              <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-[#6D807C]" />
               <input
                 type="text"
                 value={addQuery}
                 onChange={(e) => setAddQuery(e.target.value)}
                 placeholder="Search by username or name..."
-                className="h-[44px] w-full rounded-full border border-transparent bg-[#F5F5F7] pl-10 pr-4 text-[13.5px] text-[#1D1D22] placeholder-[#85858F] transition focus:border-[#8B5CF6]/40 focus:bg-white focus:outline-none"
+                className="h-[44px] w-full rounded-full border border-transparent bg-[#F2F6F3] pl-10 pr-4 text-[13.5px] text-[#203C39] placeholder-[#6D807C] transition focus:border-[#26756B]/40 focus:bg-white focus:outline-none"
               />
             </div>
             <button
               type="submit"
               disabled={searching || addQuery.trim().length < 2}
-              className="h-[44px] shrink-0 rounded-full bg-[#8B5CF6] px-4 text-[13px] font-medium text-white transition hover:bg-[#7C4DFF] disabled:opacity-50"
+              className="h-[44px] shrink-0 rounded-full bg-[#26756B] px-4 text-[13px] font-medium text-white transition hover:bg-[#1A655C] disabled:opacity-50"
             >
               {searching ? "..." : "Find"}
             </button>
@@ -211,7 +212,7 @@ export function ContactsPanel({
 
         <div className="flex-1 overflow-y-auto px-3 pb-4 thin-scroll">
           {searchResults.length === 0 ? (
-            <p className="px-4 py-10 text-center text-[13px] text-[#85858F]">
+            <p className="px-4 py-10 text-center text-[13px] text-[#6D807C]">
               Enter at least 2 characters to search for users.
             </p>
           ) : (
@@ -219,7 +220,7 @@ export function ContactsPanel({
               {searchResults.map((u) => (
                 <li
                   key={u.id}
-                  className="flex items-center justify-between gap-3 rounded-xl px-3 py-2.5 hover:bg-[#F5F5F7]"
+                  className="flex items-center justify-between gap-3 rounded-xl px-3 py-2.5 hover:bg-[#F2F6F3]"
                 >
                   <div className="flex min-w-0 items-center gap-3">
                     <UserAvatar
@@ -229,28 +230,28 @@ export function ContactsPanel({
                       statusBorderClass="border-white"
                     />
                     <div className="min-w-0">
-                      <p className="truncate text-[14.5px] font-semibold text-[#1D1D22]">
+                      <p className="truncate text-[14.5px] font-semibold text-[#203C39]">
                         {u.displayName}
                       </p>
-                      <p className="truncate text-[12.5px] text-[#85858F]">
+                      <p className="truncate text-[12.5px] text-[#6D807C]">
                         @{u.username}
                       </p>
                     </div>
                   </div>
 
                   {u.relation === "accepted" ? (
-                    <span className="rounded-full bg-[#F1EBFF] px-3 py-1 text-[11.5px] font-medium text-[#7C4DFF]">
+                    <span className="rounded-full bg-[#DDF1E9] px-3 py-1 text-[11.5px] font-medium text-[#1A655C]">
                       Contact
                     </span>
                   ) : u.relation === "pending_outgoing" ? (
-                    <span className="rounded-full bg-[#F5F5F7] px-3 py-1 text-[11.5px] font-medium text-[#85858F]">
+                    <span className="rounded-full bg-[#F2F6F3] px-3 py-1 text-[11.5px] font-medium text-[#6D807C]">
                       Sent
                     </span>
                   ) : (
                     <button
                       type="button"
                       onClick={() => void handleSendRequest(u.id)}
-                      className="rounded-full bg-[#8B5CF6] px-3.5 py-1.5 text-[12px] font-medium text-white transition hover:bg-[#7C4DFF]"
+                      className="rounded-full bg-[#26756B] px-3.5 py-1.5 text-[12px] font-medium text-white transition hover:bg-[#1A655C]"
                     >
                       Add
                     </button>
@@ -267,7 +268,7 @@ export function ContactsPanel({
   return (
     <div className="flex h-full flex-col bg-white">
       <div className="flex items-center justify-between gap-2 px-5 pb-3 pt-5">
-        <h2 className="text-[23px] font-semibold tracking-tight text-[#1D1D22]">
+        <h2 className="text-[23px] font-semibold tracking-tight text-[#203C39]">
           Contacts
         </h2>
         <button
@@ -275,7 +276,7 @@ export function ContactsPanel({
           onClick={() => setSubView("add")}
           aria-label="Add contact"
           title="Add contact"
-          className="flex h-9 w-9 items-center justify-center rounded-full text-[#60606A] transition hover:bg-[#F5F5F7] hover:text-[#7C4DFF]"
+          className="flex h-9 w-9 items-center justify-center rounded-full text-[#496762] transition hover:bg-[#F2F6F3] hover:text-[#1A655C]"
         >
           <UserPlus className="h-[19px] w-[19px]" strokeWidth={1.9} />
         </button>
@@ -283,13 +284,13 @@ export function ContactsPanel({
 
       <div className="px-5 pb-3">
         <div className="relative">
-          <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-[#85858F]" />
+          <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-[#6D807C]" />
           <input
             type="text"
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
             placeholder="Search contacts"
-            className="h-[44px] w-full rounded-full border border-transparent bg-[#F5F5F7] pl-10 pr-4 text-[13.5px] text-[#1D1D22] placeholder-[#85858F] transition focus:border-[#8B5CF6]/40 focus:bg-white focus:outline-none"
+            className="h-[44px] w-full rounded-full border border-transparent bg-[#F2F6F3] pl-10 pr-4 text-[13.5px] text-[#203C39] placeholder-[#6D807C] transition focus:border-[#26756B]/40 focus:bg-white focus:outline-none"
           />
         </div>
       </div>
@@ -304,14 +305,14 @@ export function ContactsPanel({
         {/* Incoming Requests */}
         {overview.incomingRequests.length > 0 && (
           <section className="mb-3">
-            <h3 className="px-5 py-1.5 text-[11.5px] font-semibold uppercase tracking-wider text-[#7C4DFF]">
+            <h3 className="px-5 py-1.5 text-[11.5px] font-semibold uppercase tracking-wider text-[#1A655C]">
               Contact Requests ({overview.incomingRequests.length})
             </h3>
             <ul className="space-y-0.5 px-2">
               {overview.incomingRequests.map((req) => (
                 <li
                   key={req.userId}
-                  className="flex items-center justify-between gap-2 rounded-xl px-3 py-2.5 hover:bg-[#F5F5F7]"
+                  className="flex items-center justify-between gap-2 rounded-xl px-3 py-2.5 hover:bg-[#F2F6F3]"
                 >
                   <div className="flex min-w-0 items-center gap-3">
                     <UserAvatar
@@ -321,10 +322,10 @@ export function ContactsPanel({
                       statusBorderClass="border-white"
                     />
                     <div className="min-w-0">
-                      <p className="truncate text-[14.5px] font-semibold text-[#1D1D22]">
+                      <p className="truncate text-[14.5px] font-semibold text-[#203C39]">
                         {req.displayName}
                       </p>
-                      <p className="truncate text-[12px] text-[#85858F]">
+                      <p className="truncate text-[12px] text-[#6D807C]">
                         @{req.username}
                       </p>
                     </div>
@@ -334,7 +335,7 @@ export function ContactsPanel({
                       type="button"
                       onClick={() => void handleAccept(req.userId)}
                       aria-label="Accept request"
-                      className="flex h-8 w-8 items-center justify-center rounded-full bg-[#F1EBFF] text-[#7C4DFF] hover:bg-[#8B5CF6] hover:text-white"
+                      className="flex h-8 w-8 items-center justify-center rounded-full bg-[#DDF1E9] text-[#1A655C] hover:bg-[#26756B] hover:text-white"
                     >
                       <Check className="h-4 w-4" />
                     </button>
@@ -342,7 +343,7 @@ export function ContactsPanel({
                       type="button"
                       onClick={() => void handleReject(req.userId)}
                       aria-label="Decline request"
-                      className="flex h-8 w-8 items-center justify-center rounded-full bg-[#F5F5F7] text-[#60606A] hover:bg-rose-50 hover:text-rose-600"
+                      className="flex h-8 w-8 items-center justify-center rounded-full bg-[#F2F6F3] text-[#496762] hover:bg-rose-50 hover:text-rose-600"
                     >
                       <X className="h-4 w-4" />
                     </button>
@@ -354,18 +355,25 @@ export function ContactsPanel({
         )}
 
         {loading && effectiveContacts.length === 0 ? (
-          <p className="px-5 py-10 text-center text-[13px] text-[#85858F]">
-            Loading contacts...
-          </p>
+          <PanelRowSkeletons count={6} />
         ) : groupedContacts.length === 0 ? (
-          <div className="px-6 py-10 text-center">
-            <p className="text-[14px] font-medium text-[#60606A]">
-              No contacts found
+          <div className="flex flex-col items-center px-6 py-10 text-center">
+            <img
+              src={
+                searchQuery.trim()
+                  ? "/SVG/No-search-results.svg"
+                  : "/SVG/No-contacts.svg"
+              }
+              alt=""
+              className="mb-3 h-28 w-28 object-contain"
+            />
+            <p className="text-[14px] font-medium text-[#496762]">
+              {searchQuery.trim() ? "No contacts found" : "No contacts yet"}
             </p>
             <button
               type="button"
               onClick={() => setSubView("add")}
-              className="mt-2 text-[13px] font-medium text-[#7C4DFF] hover:underline"
+              className="mt-2.5 rounded-full bg-[#DDF1E9] px-4 py-1.5 text-[12.5px] font-semibold text-[#1A655C] transition hover:bg-[#CBE9DE]"
             >
               Add a contact
             </button>
@@ -374,7 +382,7 @@ export function ContactsPanel({
           <div className="space-y-3">
             {groupedContacts.map((group) => (
               <section key={group.letter}>
-                <h3 className="px-5 py-1 text-[12px] font-semibold text-[#7C4DFF]">
+                <h3 className="px-5 py-1 text-[12px] font-semibold text-[#1A655C]">
                   {group.letter}
                 </h3>
                 <ul className="space-y-0.5">
@@ -388,7 +396,7 @@ export function ContactsPanel({
                         <button
                           type="button"
                           onClick={() => onSelectContact(contact)}
-                          className="mx-2 flex min-h-[68px] w-[calc(100%-16px)] items-center gap-3.5 rounded-xl px-3 py-2.5 text-left transition hover:bg-[#F5F5F7]"
+                          className="mx-2 flex min-h-[68px] w-[calc(100%-16px)] items-center gap-3.5 rounded-xl px-3 py-2.5 text-left transition hover:bg-[#F2F6F3]"
                         >
                           <UserAvatar
                             seed={contact.id}
@@ -400,10 +408,10 @@ export function ContactsPanel({
                             statusBorderClass="border-white"
                           />
                           <div className="min-w-0 flex-1">
-                            <p className="truncate text-[15px] font-semibold text-[#1D1D22]">
+                            <p className="truncate text-[15px] font-semibold text-[#203C39]">
                               {label}
                             </p>
-                            <p className="truncate text-[13px] text-[#85858F]">
+                            <p className="truncate text-[13px] text-[#6D807C]">
                               {contact.isOnline
                                 ? "Online"
                                 : contact.about || `@${contact.username}`}

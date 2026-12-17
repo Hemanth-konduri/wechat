@@ -3,6 +3,7 @@ import { and, desc, eq, ilike, ne, or } from "drizzle-orm";
 import { z } from "zod";
 import { db, withUserTx } from "../db";
 import { auditLog, blocks, contacts, users } from "../db/schema";
+import { backfillChatContacts, dismissContact } from "../services/chatContacts";
 import { requireAuth } from "../middleware/auth";
 import {
   getVisibleProfileDetails,
@@ -36,6 +37,7 @@ contactsRouter.get("/", async (req: Request, res: Response) => {
   const { userId } = req.auth!;
 
   try {
+    await backfillChatContacts(userId);
     const [acceptedRows, incomingRows, outgoingRows, blockedRows] =
       await Promise.all([
         db
@@ -487,14 +489,9 @@ contactsRouter.delete("/:userId", async (req: Request, res: Response) => {
   const targetId = parsedId.data;
 
   try {
-    await db
-      .delete(contacts)
-      .where(
-        or(
-          and(eq(contacts.ownerId, userId), eq(contacts.contactId, targetId)),
-          and(eq(contacts.ownerId, targetId), eq(contacts.contactId, userId))
-        )
-      );
+    if (targetId !== userId) {
+      await db.transaction((tx) => dismissContact(tx, userId, targetId));
+    }
 
     res.status(200).json({ ok: true });
   } catch (err) {
@@ -526,14 +523,7 @@ contactsRouter.post("/:userId/block", async (req: Request, res: Response) => {
         .values({ blockerId: userId, blockedId: targetId })
         .onConflictDoNothing();
 
-      await tx
-        .delete(contacts)
-        .where(
-          or(
-            and(eq(contacts.ownerId, userId), eq(contacts.contactId, targetId)),
-            and(eq(contacts.ownerId, targetId), eq(contacts.contactId, userId))
-          )
-        );
+      await dismissContact(tx, userId, targetId);
 
       await tx.insert(auditLog).values({
         userId,

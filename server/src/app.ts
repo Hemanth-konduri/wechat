@@ -3,6 +3,7 @@ import cors from "cors";
 import express from "express";
 import { env } from "./config/env";
 import analyticsRouter from "./routes/analytics";
+import rightsRouter from "./routes/rights";
 import authRouter from "./routes/auth";
 import channelsRouter from "./routes/channels";
 import contactsRouter from "./routes/contacts";
@@ -18,18 +19,28 @@ import storiesRouter from "./routes/stories";
 export function createApp() {
   const app = express();
 
-  app.set("trust proxy", 1);
+  app.disable("x-powered-by");
+  // Only trust explicitly configured proxies that overwrite forwarding headers.
+  app.set("trust proxy", process.env.TRUSTED_PROXIES || false);
+  app.use((_req,res,next)=>{
+    res.set({"X-Content-Type-Options":"nosniff","X-Frame-Options":"DENY","Referrer-Policy":"no-referrer"});
+    next();
+  });
   app.use(
     cors({
       origin: env.CLIENT_URL,
       credentials: true,
     })
   );
+  // Each story carries a separate encrypted key for every viewer.
+  app.use("/api/stories", express.json({ limit: "5mb" }));
+  app.use("/api/settings/chat-themes", express.json({ limit: "3mb" }));
   app.use(express.json());
   app.use(cookieParser());
 
   app.use("/api", healthRouter);
   app.use("/api/auth", authRouter);
+  app.use("/api/privacy/requests", rightsRouter);
   app.use("/api/keys", keysRouter);
   app.use("/api/contacts", contactsRouter);
   app.use("/api/settings", settingsRouter);

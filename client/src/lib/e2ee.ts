@@ -433,9 +433,12 @@ export async function encryptMessageForMembers(
   const ciphertext = await encryptBytesWithAesGcm(msgKey, plaintextBytes);
 
   const uniqueMemberIds = Array.from(new Set(memberIds));
-  const bundles = await Promise.all(
-    uniqueMemberIds.map((memberId) => fetchPrekeyBundle(memberId))
-  );
+  // Keep large story audiences from flooding the key service.
+  const bundles: Awaited<ReturnType<typeof fetchPrekeyBundle>>[] = [];
+  for (let i = 0; i < uniqueMemberIds.length; i += 10) {
+    const batch = uniqueMemberIds.slice(i, i + 10);
+    bundles.push(...await Promise.all(batch.map((id) => fetchPrekeyBundle(id))));
+  }
 
   const recipients = await Promise.all(
     bundles.map(async (bundle) => ({
@@ -521,6 +524,8 @@ export async function decryptMessagePayload(
 }
 
 export function formatPayloadPreview(payload: MessagePlaintextPayload): string {
+  if (payload.result) return "Final results · " + payload.result.title;
+  if (payload.sticker) return `Sticker: ${payload.sticker.label}`;
   if (payload.text) return payload.text;
   if (payload.poll) return `Poll: ${payload.poll.question}`;
   if (payload.pollVote) return "Voted in a poll";
@@ -533,7 +538,12 @@ export function formatPayloadPreview(payload: MessagePlaintextPayload): string {
       ? `Location: ${payload.location.label}`
       : "Shared location";
   }
-  if (payload.media) return `[${payload.media.fileName}]`;
+  if (payload.media) {
+    if (payload.media.mimeType.startsWith("image/")) return "Photo";
+    if (payload.media.mimeType.startsWith("video/")) return "Video";
+    if (payload.media.mimeType.startsWith("audio/")) return "Voice message";
+    return payload.media.fileName;
+  }
   return "";
 }
 

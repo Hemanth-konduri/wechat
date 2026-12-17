@@ -1,6 +1,6 @@
 import { Request, Response, Router } from "express";
 import {
-  and,
+  and, sql,
   desc,
   eq,
   gt,
@@ -22,6 +22,7 @@ import {
   starredMessages,
   users,
 } from "../db/schema";
+import { syncChatContacts } from "../services/chatContacts";
 import { requireAuth } from "../middleware/auth";
 import { recordUserAnalytics } from "../services/analytics";
 import {
@@ -32,9 +33,12 @@ import { getSocketServer } from "../sockets/hub";
 import { isUserOnline } from "../sockets/presence";
 import type { EncryptedMessagePayload } from "../types/chat";
 
+import { cardRoutes, ensureCards, cardVisibility, CardConflict } from "./cardResponses";
+
 const messagesRouter = Router();
 
 messagesRouter.use(requireAuth);
+messagesRouter.use(cardRoutes);
 
 const msgKindSchema = z.enum([
   "text",
@@ -68,6 +72,8 @@ const base64Schema = z
 const sendMessageSchema = z.object({
   conversationId: z.string().uuid(),
   clientMsgId: z.string().uuid(),
+  visibility: cardVisibility.optional(),
+  finalize: z.object({ id: z.string().uuid(), revision: z.number().int().nonnegative() }).optional(),
   kind: msgKindSchema.default("text"),
   ciphertext: base64Schema,
   keyEpoch: z.number().int().positive().optional(),
@@ -284,7 +290,7 @@ messagesRouter.post("/", async (req: Request, res: Response) => {
   const {
     conversationId,
     clientMsgId,
-    kind,
+    visibility, finalize, kind,
     ciphertext,
     keyEpoch,
     mediaBlobId,
@@ -346,6 +352,11 @@ messagesRouter.post("/", async (req: Request, res: Response) => {
       activeMemberIds.has(r.recipientId)
     );
 
+    if ((visibility && !["poll","event","decision"].includes(kind)) || (finalize && (kind !== "decision" || visibility))) {
+      res.status(400).json({error:"Invalid card type"});
+      return;
+    }
+    if (visibility || finalize) await ensureCards();
     const effectiveDisappearSec =
       expiresInSec !== undefined ? expiresInSec : senderMembership.disappearSec;
     const now = new Date();
@@ -353,7 +364,7 @@ messagesRouter.post("/", async (req: Request, res: Response) => {
       ? new Date(now.getTime() + effectiveDisappearSec * 1000)
       : null;
 
-    const { inserted, duplicate, recipientMap } = await withUserTx(
+    const { inserted, duplicate, recipientMap, addedContact } = await withUserTx(
       userId,
       async (tx) => {
         const [existing] = await tx
@@ -388,6 +399,14 @@ messagesRouter.post("/", async (req: Request, res: Response) => {
           };
         }
 
+        if (finalize) {
+          const closed = await tx.execute(sql`UPDATE chat_cards c SET closed=true FROM messages m
+            WHERE m.id=c.message_id AND m.id=${finalize.id} AND m.sender_id=${userId}
+              AND m.conversation_id=${conversationId} AND c.revision=${finalize.revision}
+              AND NOT c.closed AND m.deleted_at IS NULL AND (m.expires_at IS NULL OR m.expires_at>now())
+            RETURNING c.message_id`);
+          if (!closed.rows.length) throw new CardConflict();
+        }
         const [created] = await tx
           .insert(messages)
           .values({
@@ -403,6 +422,7 @@ messagesRouter.post("/", async (req: Request, res: Response) => {
           })
           .returning();
 
+        if (visibility) await tx.execute(sql`INSERT INTO chat_cards(message_id,visibility) VALUES(${created.id},${visibility})`);
         const map = new Map<string, string>();
         if (validRecipients.length > 0) {
           await tx
@@ -424,7 +444,9 @@ messagesRouter.post("/", async (req: Request, res: Response) => {
             .onConflictDoNothing();
         }
 
-        return { inserted: created, duplicate: false, recipientMap: map };
+        const addedContact = conv.type === "direct" &&
+          await syncChatContacts(tx, userId, conversationId);
+        return { inserted: created, duplicate: false, recipientMap: map, addedContact };
       }
     );
 
@@ -459,7 +481,9 @@ messagesRouter.post("/", async (req: Request, res: Response) => {
     if (!duplicate) {
       const io = getSocketServer();
       if (io) {
+        if (addedContact) io.to(`user:${userId}`).emit("contacts_updated");
         for (const member of members) {
+          if (finalize) io.to("user:" + member.userId).emit("card_changed", finalize.id);
           const wrapped = recipientMap.get(member.userId) ?? null;
           io.to(`user:${member.userId}`).emit(
             "new_message",
@@ -484,6 +508,7 @@ messagesRouter.post("/", async (req: Request, res: Response) => {
       duplicate,
     });
   } catch (err) {
+    if (err instanceof CardConflict) { res.status(409).json({error:"Responses changed or this card closed. Review the latest totals."}); return; }
     console.error("Send message error:", err);
     res.status(500).json({ error: "Unable to send message" });
   }
@@ -642,7 +667,12 @@ messagesRouter.post(
 
         if (!rec) return null;
 
-        if (!rec.readAt) {
+        const convMessageIds = await tx
+          .select({ id: messages.id })
+          .from(messages)
+          .where(eq(messages.conversationId, msg.conversationId));
+
+        if (convMessageIds.length > 0) {
           await tx
             .update(messageRecipients)
             .set({
@@ -651,8 +681,12 @@ messagesRouter.post(
             })
             .where(
               and(
-                eq(messageRecipients.messageId, msg.id),
-                eq(messageRecipients.recipientId, userId)
+                eq(messageRecipients.recipientId, userId),
+                isNull(messageRecipients.readAt),
+                inArray(
+                  messageRecipients.messageId,
+                  convMessageIds.map((m) => m.id)
+                )
               )
             );
         }

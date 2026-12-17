@@ -1,3 +1,4 @@
+import type { Acceptance } from "../components/privacy/Consent";
 import {
   createContext,
   ReactNode,
@@ -23,8 +24,8 @@ interface AuthContextValue {
   accessToken: string | null;
   isLoading: boolean;
   e2eeStatus: E2EEStatusState;
-  login: (identifier: string, password: string) => Promise<void>;
-  completeRegistration: (email: string, otp: string) => Promise<void>;
+  login: (identifier: string, password: string, acceptance?: Acceptance) => Promise<void>;
+  completeRegistration: (email: string, otp: string, acceptance: Acceptance) => Promise<void>;
   logout: () => Promise<void>;
   resetDeviceKeys: () => Promise<void>;
   updateUserState: (nextUser: AuthUser) => void;
@@ -113,16 +114,16 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, [user, accessToken]);
 
   const login = useCallback(
-    async (identifier: string, password: string) => {
-      const res = await loginAccount({ identifier, password });
+    async (identifier: string, password: string, acceptance?: Acceptance) => {
+      const res = await loginAccount({ identifier, password, ...(acceptance ? { acceptance } : {}) });
       applyAuth(res);
     },
     [applyAuth]
   );
 
   const completeRegistration = useCallback(
-    async (email: string, otp: string) => {
-      const res = await verifyRegistrationOtp({ email, otp });
+    async (email: string, otp: string, acceptance: Acceptance) => {
+      const res = await verifyRegistrationOtp({ email, otp, acceptance });
       applyAuth(res);
     },
     [applyAuth]

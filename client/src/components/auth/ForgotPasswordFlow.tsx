@@ -6,7 +6,7 @@ import {
   startForgotPassword,
   verifyForgotPasswordOtp,
 } from "../../lib/api";
-import { BrandMark } from "./BrandMark";
+import { AuthLayout } from "./AuthLayout";
 import { OtpInput } from "./OtpInput";
 import { PasswordInput } from "./PasswordInput";
 import {
@@ -18,8 +18,11 @@ interface ForgotPasswordFlowProps {
   onNavigate: (route: AppRoute) => void;
 }
 
-export function ForgotPasswordFlow({ onNavigate }: ForgotPasswordFlowProps) {
+export function ForgotPasswordFlow({
+  onNavigate,
+}: ForgotPasswordFlowProps) {
   const [step, setStep] = useState<1 | 2 | 3 | 4>(1);
+
   const [email, setEmail] = useState("");
   const [otp, setOtp] = useState("");
   const [cooldown, setCooldown] = useState(0);
@@ -143,11 +146,7 @@ export function ForgotPasswordFlow({ onNavigate }: ForgotPasswordFlowProps) {
   };
 
   return (
-    <div className="flex flex-col">
-      <div className="mb-8 flex justify-center">
-        <BrandMark />
-      </div>
-
+    <AuthLayout variant={step === 2 ? "verify" : "reset"} step={step < 4 ? step : undefined}>
       {error && (
         <div
           role="alert"
@@ -161,23 +160,18 @@ export function ForgotPasswordFlow({ onNavigate }: ForgotPasswordFlowProps) {
         <form
           key="fp-step-1"
           onSubmit={handleRequestOtp}
-          className="auth-step-enter space-y-6"
+          className="auth-step-enter"
           noValidate
         >
-          <div className="text-center">
-            <h1 className="text-[28px] font-bold tracking-tight text-neutral-950 sm:text-[32px]">
-              Forgot Password?
-            </h1>
-            <p className="mt-1.5 text-xs text-neutral-400 sm:text-[13px]">
-              Enter your registered email to receive a reset code
+          <div className="auth-heading">
+            <h1 id="auth-title">Forgot your password?</h1>
+            <p className="auth-subtitle">
+              Enter your account email and we’ll send a reset code.
             </p>
           </div>
 
           <div>
-            <label
-              htmlFor="fp-email"
-              className="block text-[11px] font-medium text-neutral-500"
-            >
+            <label htmlFor="fp-email" className="auth-label">
               Email
             </label>
             <input
@@ -185,18 +179,18 @@ export function ForgotPasswordFlow({ onNavigate }: ForgotPasswordFlowProps) {
               type="email"
               value={email}
               onChange={(e) => setEmail(e.target.value)}
-              placeholder="hello.alex@gmail.com"
+              placeholder="name@example.com"
               autoComplete="email"
               autoFocus
               required
-              className="w-full border-0 border-b border-neutral-300 bg-transparent py-2.5 text-base text-neutral-900 placeholder-neutral-400 transition-colors duration-200 focus:border-[#161618] focus:outline-none sm:text-[15px] motion-reduce:transition-none"
+              className="auth-input"
             />
           </div>
 
           <button
             type="submit"
             disabled={submitting || !email.trim()}
-            className="flex min-h-[46px] w-full items-center justify-center gap-2 rounded-full bg-[#161618] px-6 py-3.5 text-sm font-semibold text-white transition-colors duration-150 hover:bg-[#27272a] focus:outline-none focus:ring-4 focus:ring-neutral-900/15 disabled:cursor-not-allowed disabled:opacity-35 motion-reduce:transition-none"
+            className="auth-primary"
           >
             {submitting ? (
               <>
@@ -204,7 +198,7 @@ export function ForgotPasswordFlow({ onNavigate }: ForgotPasswordFlowProps) {
                 Sending code...
               </>
             ) : (
-              "Send Reset Code"
+              "Send reset code"
             )}
           </button>
         </form>
@@ -214,16 +208,14 @@ export function ForgotPasswordFlow({ onNavigate }: ForgotPasswordFlowProps) {
         <form
           key="fp-step-2"
           onSubmit={handleVerifyOtp}
-          className="auth-step-enter space-y-6"
+          className="auth-step-enter"
           noValidate
         >
-          <div className="text-center">
-            <h1 className="text-[28px] font-bold tracking-tight text-neutral-950 sm:text-[32px]">
-              Verify Code
-            </h1>
-            <p className="mt-1.5 text-xs text-neutral-400 sm:text-[13px]">
-              Code sent to{" "}
-              <span className="font-medium text-neutral-700">{email}</span>
+          <div className="auth-heading">
+            <h1 id="auth-title">Check your email</h1>
+            <p className="auth-subtitle">
+              If an account exists, enter the six-digit code sent to{" "}
+              <span className="auth-link">{email}</span>
             </p>
           </div>
 
@@ -240,7 +232,7 @@ export function ForgotPasswordFlow({ onNavigate }: ForgotPasswordFlowProps) {
           <button
             type="submit"
             disabled={submitting || otp.length !== 6}
-            className="flex min-h-[46px] w-full items-center justify-center gap-2 rounded-full bg-[#161618] px-6 py-3.5 text-sm font-semibold text-white transition-colors duration-150 hover:bg-[#27272a] focus:outline-none focus:ring-4 focus:ring-neutral-900/15 disabled:cursor-not-allowed disabled:opacity-35 motion-reduce:transition-none"
+            className="auth-primary"
           >
             {submitting ? (
               <>
@@ -248,7 +240,7 @@ export function ForgotPasswordFlow({ onNavigate }: ForgotPasswordFlowProps) {
                 Verifying...
               </>
             ) : (
-              "Verify Code"
+              "Verify code"
             )}
           </button>
 
@@ -257,7 +249,7 @@ export function ForgotPasswordFlow({ onNavigate }: ForgotPasswordFlowProps) {
               type="button"
               disabled={cooldown > 0 || submitting}
               onClick={() => void handleResend()}
-              className="font-semibold text-neutral-900 transition-colors hover:text-neutral-600 disabled:cursor-not-allowed disabled:text-neutral-400"
+              className="auth-link"
             >
               {cooldown > 0 ? `Resend in ${cooldown}s` : "Resend code"}
             </button>
@@ -270,7 +262,7 @@ export function ForgotPasswordFlow({ onNavigate }: ForgotPasswordFlowProps) {
                 setOtp("");
                 setStep(1);
               }}
-              className="font-medium text-neutral-400 transition-colors hover:text-neutral-900"
+              className="auth-link"
             >
               Change email
             </button>
@@ -282,25 +274,20 @@ export function ForgotPasswordFlow({ onNavigate }: ForgotPasswordFlowProps) {
         <form
           key="fp-step-3"
           onSubmit={handleResetPassword}
-          className="auth-step-enter space-y-6"
+          className="auth-step-enter"
           noValidate
         >
-          <div className="text-center">
-            <h1 className="text-[28px] font-bold tracking-tight text-neutral-950 sm:text-[32px]">
-              New Password
-            </h1>
-            <p className="mt-1.5 text-xs text-neutral-400 sm:text-[13px]">
-              Create a strong new password below
+          <div className="auth-heading">
+            <h1 id="auth-title">Choose a new password</h1>
+            <p className="auth-subtitle">
+              Use a password you haven’t used before.
             </p>
           </div>
 
-          <div className="space-y-5">
+          <div className="auth-fields">
             <div>
-              <label
-                htmlFor="fp-new-password"
-                className="block text-[11px] font-medium text-neutral-500"
-              >
-                New Password
+              <label htmlFor="fp-new-password" className="auth-label">
+                New password
               </label>
               <PasswordInput
                 id="fp-new-password"
@@ -315,11 +302,8 @@ export function ForgotPasswordFlow({ onNavigate }: ForgotPasswordFlowProps) {
             </div>
 
             <div>
-              <label
-                htmlFor="fp-confirm-password"
-                className="block text-[11px] font-medium text-neutral-500"
-              >
-                Confirm New Password
+              <label htmlFor="fp-confirm-password" className="auth-label">
+                Confirm new password
               </label>
               <PasswordInput
                 id="fp-confirm-password"
@@ -343,7 +327,7 @@ export function ForgotPasswordFlow({ onNavigate }: ForgotPasswordFlowProps) {
           <button
             type="submit"
             disabled={submitting || !canReset}
-            className="flex min-h-[46px] w-full items-center justify-center gap-2 rounded-full bg-[#161618] px-6 py-3.5 text-sm font-semibold text-white transition-colors duration-150 hover:bg-[#27272a] focus:outline-none focus:ring-4 focus:ring-neutral-900/15 disabled:cursor-not-allowed disabled:opacity-35 motion-reduce:transition-none"
+            className="auth-primary"
           >
             {submitting ? (
               <>
@@ -351,7 +335,7 @@ export function ForgotPasswordFlow({ onNavigate }: ForgotPasswordFlowProps) {
                 Updating...
               </>
             ) : (
-              "Reset Password"
+              "Reset password"
             )}
           </button>
         </form>
@@ -359,7 +343,7 @@ export function ForgotPasswordFlow({ onNavigate }: ForgotPasswordFlowProps) {
 
       {step === 4 && (
         <div className="auth-step-enter flex flex-col items-center space-y-4 text-center">
-          <div className="inline-flex h-11 w-11 items-center justify-center rounded-full bg-emerald-50 text-emerald-600">
+          <div className="inline-flex h-11 w-11 items-center justify-center rounded-full bg-emerald-50 text-[#26756B]">
             <svg
               width="20"
               height="20"
@@ -375,35 +359,33 @@ export function ForgotPasswordFlow({ onNavigate }: ForgotPasswordFlowProps) {
             </svg>
           </div>
           <div>
-            <h1 className="text-[28px] font-bold tracking-tight text-neutral-950">
-              Password Updated
-            </h1>
-            <p className="mt-1.5 text-xs text-neutral-400">
-              Redirecting you to Log in...
+            <h1 id="auth-title">Password updated</h1>
+            <p className="auth-subtitle">
+              Taking you back to the login page…
             </p>
           </div>
           <button
             type="button"
             onClick={() => onNavigate("/login")}
-            className="mt-2 rounded-full bg-[#161618] px-6 py-2.5 text-xs font-semibold text-white hover:bg-[#27272a]"
+            className="auth-primary"
           >
-            Go to Log In
+            Back to login
           </button>
         </div>
       )}
 
       {step !== 4 && (
-        <p className="mt-10 text-center text-xs text-neutral-400">
+        <p className="auth-footer">
           Remembered your password?{" "}
           <button
             type="button"
             onClick={() => onNavigate("/login")}
-            className="font-semibold text-neutral-900 transition-colors hover:text-neutral-600"
+            className="auth-link"
           >
-            Log In
+            Log in
           </button>
         </p>
       )}
-    </div>
+    </AuthLayout>
   );
 }

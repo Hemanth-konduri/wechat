@@ -19,11 +19,18 @@ export const pool = new Pool({
   ssl: env.DATABASE_URL && !isLocalDb ? { rejectUnauthorized: false } : false,
   max: 10,
   idleTimeoutMillis: 20_000,
-  connectionTimeoutMillis: 10_000,
+  connectionTimeoutMillis: 30_000,
+  keepAlive: true,
 });
 
 pool.on("error", (err) => {
   console.error("[db] Unexpected idle client error:", err.message);
+});
+
+pool.on("connect", (client) => {
+  client.on("error", (err) => {
+    console.error("[db] Client connection error:", err.message);
+  });
 });
 
 export const db: NodePgDatabase<typeof schema> = drizzle(pool, { schema });

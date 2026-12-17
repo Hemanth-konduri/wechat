@@ -1,4 +1,4 @@
-import type { MediaAttachmentMeta } from "./messaging";
+import type { MediaAttachmentMeta, StoryMetadata } from "./messaging";
 
 export interface StoryViewReceipt {
   viewerId: string;
@@ -24,6 +24,7 @@ export interface StoryItem {
 export interface DecryptedStoryItem extends StoryItem {
   decryptedCaption: string;
   decryptedMedia?: MediaAttachmentMeta;
+  storyMeta?: StoryMetadata;
   decryptionError: boolean;
 }
 

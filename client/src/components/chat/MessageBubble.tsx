@@ -1,3 +1,4 @@
+import { ThemeInvitation } from "../themes/ThemeProvider";
 import {
   Check,
   CheckCheck,
@@ -32,6 +33,7 @@ interface MessageBubbleProps {
   currentUserName: string;
   currentUserAvatarBlobId?: string | null;
   currentUserAvatarUrl?: string | null;
+  senderAvatarBlobId?: string | null;
   isGroup: boolean;
   showMobileActions: boolean;
   onToggleMobileActions: () => void;
@@ -47,6 +49,7 @@ interface MessageBubbleProps {
     payload: MessagePlaintextPayload
   ) => Promise<void>;
   onUpdateLiveLocation: (msg: DecryptedMessageItem) => Promise<void>;
+  onOpenMedia?: (mediaId: string) => void;
 }
 
 function renderFormattedText(text: string, isOwn: boolean): ReactNode {
@@ -56,11 +59,11 @@ function renderFormattedText(text: string, isOwn: boolean): ReactNode {
       return (
         <span
           key={idx}
-          className={
+          className={"chat-mention " + (
             isOwn
               ? "font-medium text-white underline decoration-white/40 underline-offset-2"
-              : "font-medium text-[#7C4DFF]"
-          }
+              : "font-medium text-[#1A655C]"
+          )}
         >
           {part}
         </span>
@@ -77,6 +80,7 @@ export function MessageBubble({
   currentUserName,
   currentUserAvatarBlobId,
   currentUserAvatarUrl,
+  senderAvatarBlobId,
   isGroup,
   showMobileActions,
   onToggleMobileActions,
@@ -89,6 +93,7 @@ export function MessageBubble({
   onReport,
   onSendRichMessage,
   onUpdateLiveLocation,
+  onOpenMedia,
 }: MessageBubbleProps) {
   const isOwn = message.senderId === currentUserId;
   const repliedTarget = message.replyToId
@@ -135,14 +140,21 @@ export function MessageBubble({
             ]
           : null;
 
+  const stickerPayload =
+    !message.deletedAt && message.kind === "sticker"
+      ? message.decryptedPayload?.sticker
+      : undefined;
+
   const isRichCard =
     !message.deletedAt &&
+    !stickerPayload && !!message.decryptedPayload &&
     message.kind !== "text" &&
     message.kind !== "image" &&
     message.kind !== "video" &&
     message.kind !== "voice" &&
     message.kind !== "file";
 
+  const cardSurface = isRichCard && ["poll","event","decision","location","live_location"].includes(message.kind);
   const showOtherMedia =
     !message.deletedAt &&
     message.decryptedMedia &&
@@ -156,27 +168,27 @@ export function MessageBubble({
       }`}
     >
       <div
-        className={`flex max-w-[85%] items-end gap-2.5 md:max-w-[min(65%,560px)] ${
+        className={`flex items-end gap-2.5 ${cardSurface ? "w-full max-w-[368px]" : "max-w-[85%] md:max-w-[min(65%,560px)]"} ${
           isOwn ? "flex-row-reverse" : "flex-row"
         }`}
       >
         <UserAvatar
           seed={message.senderId}
           name={isOwn ? currentUserName : message.senderDisplayName}
-          avatarBlobId={isOwn ? currentUserAvatarBlobId : undefined}
+          avatarBlobId={isOwn ? currentUserAvatarBlobId : senderAvatarBlobId}
           avatarUrl={isOwn ? currentUserAvatarUrl : message.senderAvatarUrl}
           size="sm"
           className="mb-0.5"
         />
 
         <div
-          className={`group/bubble relative flex min-w-0 flex-col ${
+          className={`group/bubble relative flex min-w-0 flex-col ${cardSurface ? "flex-1" : ""} ${
             isOwn ? "items-end" : "items-start"
           }`}
         >
           {isGroup && (
             <div className="mb-1 flex items-center gap-1.5 px-1 text-[11.5px] font-medium">
-              <span className={isOwn ? "text-[#85858F]" : "text-[#8B5CF6]"}>
+              <span className={isOwn ? "text-[#6D807C]" : "text-[#26756B]"}>
                 {isOwn ? currentUserName : message.senderDisplayName}
               </span>
               {message.senderRoleLabel && (
@@ -199,22 +211,25 @@ export function MessageBubble({
           )}
 
           <div
-            onClick={onToggleMobileActions}
+            onClick={e => { if (!(e.target as Element).closest("button,a,summary")) onToggleMobileActions(); }}
             tabIndex={0}
-            className={`cursor-pointer transition duration-150 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#8B5CF6]/40 ${
+            className={`max-w-full cursor-pointer transition duration-150 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#26756B]/40 ${
               message.deletedAt
-                ? "rounded-[18px] border border-[#EEEEF2] bg-[#F8F8FA] px-4 py-3 text-[14px] italic text-[#A1A1AA]"
-                : isOwn
-                  ? "rounded-[18px] rounded-br-[6px] bg-[#8B5CF6] px-4 py-3 text-white"
-                  : "rounded-[18px] rounded-bl-[6px] bg-[#F5F5F7] px-4 py-3 text-[#202024]"
+                ? "rounded-[18px] border border-[#EEEEF2] bg-[#F4F7F4] px-4 py-3 text-[14px] italic text-[#A1A1AA]"
+                : cardSurface ? "card-surface " + (isOwn ? "card-out" : "card-in")
+                : stickerPayload
+                  ? "rounded-2xl bg-transparent px-1 py-1"
+                  : isOwn
+                    ? "bubble-out rounded-[22px] rounded-br-[9px] bg-[#28766D] px-4 py-2.5 text-white"
+                    : "bubble-in rounded-[22px] rounded-bl-[9px] bg-white px-4 py-2.5 text-[#243C39]"
             }`}
           >
             {repliedTarget && !message.deletedAt && (
               <div
-                className={`mb-2 rounded-xl border-l-2 px-2.5 py-1.5 text-xs ${
+                className={`theme-quote mb-2 rounded-xl border-l-2 px-2.5 py-1.5 text-xs ${
                   isOwn
                     ? "border-white/60 bg-white/15 text-white/95"
-                    : "border-[#8B5CF6] bg-white text-[#85858F]"
+                    : "border-[#26756B] bg-white text-[#6D807C]"
                 }`}
               >
                 <span className="font-semibold">
@@ -227,7 +242,11 @@ export function MessageBubble({
             )}
 
             {galleryItems && (
-              <MessageGallery items={galleryItems} isOwn={isOwn} />
+              <MessageGallery
+                items={galleryItems}
+                isOwn={isOwn}
+                onOpenMedia={onOpenMedia}
+              />
             )}
 
             {isVoiceMessage && (
@@ -240,10 +259,25 @@ export function MessageBubble({
             )}
 
             {showOtherMedia && message.decryptedMedia && (
-              <MediaAttachment media={message.decryptedMedia} isOwn={isOwn} />
+              <MediaAttachment
+                media={message.decryptedMedia}
+                isOwn={isOwn}
+                onOpenMedia={
+                  message.decryptedMedia.mimeType.startsWith("video/") &&
+                  onOpenMedia
+                    ? () => onOpenMedia(message.id)
+                    : undefined
+                }
+              />
             )}
 
-            {isRichCard ? (
+            {!message.deletedAt && message.decryptedPayload?.themeInvite ? <ThemeInvitation theme={message.decryptedPayload.themeInvite} own={isOwn}/> : stickerPayload ? (
+              <img
+                src={stickerPayload.svgUrl}
+                alt={stickerPayload.label}
+                className="h-32 w-32 object-contain drop-shadow-xs"
+              />
+            ) : isRichCard ? (
               <RichMessageCard
                 message={message}
                 allMessages={allMessages}
@@ -257,17 +291,24 @@ export function MessageBubble({
               !isVoiceMessage &&
               !(
                 galleryItems &&
-                message.decryptedText === `[${galleryItems[0]?.fileName}]`
+                (message.decryptedText === `[${galleryItems[0]?.fileName}]` ||
+                  message.decryptedText === "Photo")
               ) && (
-                <p className="whitespace-pre-wrap break-words text-[14.5px] leading-[1.5]">
+                <p className="whitespace-pre-wrap break-words text-[15px] font-medium leading-[1.5]">
                   {renderFormattedText(message.decryptedText, isOwn)}
                 </p>
               )
             )}
 
             <div
-              className={`mt-1.5 flex items-center gap-1.5 text-[11px] ${
-                isOwn ? "justify-between text-white/75" : "text-[#A1A1AA]"
+              className={`card-time mt-1 flex items-center gap-1.5 text-[11px] ${
+                stickerPayload
+                  ? isOwn
+                    ? "justify-end text-[#6D807C]"
+                    : "text-[#6D807C]"
+                  : isOwn
+                    ? "justify-between text-white/75"
+                    : "text-[#677D78]"
               }`}
             >
               <span>{formatShortTime(message.createdAt)}</span>
@@ -277,11 +318,23 @@ export function MessageBubble({
               {isOwn && !message.deletedAt && (
                 <span className="inline-flex items-center gap-0.5">
                   {message.readCount > 0 ? (
-                    <CheckCheck className="h-3.5 w-3.5 text-white" />
+                    <CheckCheck
+                      className={`h-3.5 w-3.5 ${
+                        stickerPayload ? "text-[#26756B]" : "text-white"
+                      }`}
+                    />
                   ) : message.deliveredCount > 0 ? (
-                    <CheckCheck className="h-3.5 w-3.5 text-white/75" />
+                    <CheckCheck
+                      className={`h-3.5 w-3.5 ${
+                        stickerPayload ? "text-[#A1A1AA]" : "text-white/75"
+                      }`}
+                    />
                   ) : (
-                    <Check className="h-3.5 w-3.5 text-white/75" />
+                    <Check
+                      className={`h-3.5 w-3.5 ${
+                        stickerPayload ? "text-[#A1A1AA]" : "text-white/75"
+                      }`}
+                    />
                   )}
                 </span>
               )}
@@ -295,10 +348,10 @@ export function MessageBubble({
                   key={emoji}
                   type="button"
                   onClick={() => onReaction(message, emoji)}
-                  className={`rounded-full border px-2 py-0.5 text-xs transition duration-150 ${
+                  className={`theme-reaction rounded-full border px-2 py-0.5 text-xs transition duration-150 ${
                     info.byMe
-                      ? "border-[#8B5CF6]/40 bg-[#F1EBFF] text-[#7C4DFF]"
-                      : "border-[#EEEEF2] bg-white text-[#1D1D22] hover:bg-[#F8F8FA]"
+                      ? "border-[#26756B]/40 bg-[#DDF1E9] text-[#1A655C]"
+                      : "border-[#EEEEF2] bg-white text-[#203C39] hover:bg-[#F4F7F4]"
                   }`}
                 >
                   {emoji} {info.count}
@@ -309,7 +362,7 @@ export function MessageBubble({
 
           {!message.deletedAt && (
             <div
-              className={`absolute -top-9 z-20 flex items-center gap-0.5 rounded-full border border-[#E6E6EB] bg-white/95 px-2 py-1 text-[#6E6E78] shadow-[0_8px_24px_rgba(29,29,34,0.1)] backdrop-blur-xs transition duration-150 ${
+              className={`message-actions ${cardSurface ? "card-actions" : ""} absolute -top-9 z-20 flex items-center gap-0.5 rounded-full border border-[#E6E6EB] bg-white/95 px-2 py-1 text-[#526B67] shadow-[0_8px_24px_rgba(29,29,34,0.1)] backdrop-blur-xs transition duration-150 ${
                 isOwn ? "right-0" : "left-0"
               } ${
                 showMobileActions
@@ -322,18 +375,18 @@ export function MessageBubble({
                   key={emoji}
                   type="button"
                   onClick={() => onReaction(message, emoji)}
-                  className="flex h-7 w-7 items-center justify-center rounded-full text-[15px] transition-transform duration-150 hover:scale-125 hover:bg-[#F5F5F7]"
+                  className="flex h-7 w-7 items-center justify-center rounded-full text-[15px] transition-transform duration-150 hover:scale-125 hover:bg-[#F2F6F3]"
                 >
                   {emoji}
                 </button>
               ))}
-              <span className="mx-1 h-4 w-px bg-[#ECECEF]" />
+              <span className="mx-1 h-4 w-px bg-[#E7EDE9]" />
               <button
                 type="button"
                 onClick={() => onReply(message)}
                 title="Reply"
                 aria-label="Reply"
-                className="flex h-7 w-7 items-center justify-center rounded-full transition hover:bg-[#F1EBFF] hover:text-[#7C4DFF]"
+                className="flex h-7 w-7 items-center justify-center rounded-full transition hover:bg-[#DDF1E9] hover:text-[#1A655C]"
               >
                 <Reply className="h-3.5 w-3.5" />
               </button>
@@ -342,8 +395,8 @@ export function MessageBubble({
                 onClick={() => onToggleStar(message)}
                 title={message.isStarred ? "Unstar" : "Star"}
                 aria-label={message.isStarred ? "Unstar" : "Star"}
-                className={`flex h-7 w-7 items-center justify-center rounded-full transition hover:bg-[#F5F5F7] ${
-                  message.isStarred ? "text-amber-500" : "hover:text-[#1D1D22]"
+                className={`flex h-7 w-7 items-center justify-center rounded-full transition hover:bg-[#F2F6F3] ${
+                  message.isStarred ? "text-amber-500" : "hover:text-[#203C39]"
                 }`}
               >
                 <Star
@@ -357,23 +410,23 @@ export function MessageBubble({
                 onClick={() => onTogglePin(message)}
                 title={message.isPinned ? "Unpin" : "Pin"}
                 aria-label={message.isPinned ? "Unpin" : "Pin"}
-                className={`flex h-7 w-7 items-center justify-center rounded-full transition hover:bg-[#F5F5F7] ${
-                  message.isPinned ? "text-[#7C4DFF]" : "hover:text-[#1D1D22]"
+                className={`flex h-7 w-7 items-center justify-center rounded-full transition hover:bg-[#F2F6F3] ${
+                  message.isPinned ? "text-[#1A655C]" : "hover:text-[#203C39]"
                 }`}
               >
                 <Pin className="h-3.5 w-3.5" />
               </button>
               {isOwn ? (
                 <>
-                  <button
+                  {message.kind === "text" && !message.decryptedPayload?.themeInvite && <button
                     type="button"
                     onClick={() => onEdit(message)}
                     title="Edit"
                     aria-label="Edit"
-                    className="flex h-7 w-7 items-center justify-center rounded-full transition hover:bg-[#F5F5F7] hover:text-[#1D1D22]"
+                    className="flex h-7 w-7 items-center justify-center rounded-full transition hover:bg-[#F2F6F3] hover:text-[#203C39]"
                   >
                     <Pencil className="h-3.5 w-3.5" />
-                  </button>
+                  </button>}
                   <button
                     type="button"
                     onClick={() => onDelete(message)}

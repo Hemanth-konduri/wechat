@@ -38,6 +38,10 @@ export interface ServerToClientEvents {
     lastSeenAt: string | null;
   }) => void;
   sync_conversations: () => void;
+  contacts_updated: () => void;
+  themes_changed: () => void;
+  card_changed: (messageId: string) => void;
+  story_posted: (payload: { authorId: string; storyId: string }) => void;
 }
 
 export interface ClientToServerEvents {

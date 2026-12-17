@@ -29,7 +29,7 @@ export async function recordUserAnalytics(
 ): Promise<void> {
   try {
     const privacy = await getUserPrivacySettings(userId);
-    if (privacy && !privacy.analyticsEnabled) {
+    if (!privacy?.analyticsEnabled) {
       return;
     }
 

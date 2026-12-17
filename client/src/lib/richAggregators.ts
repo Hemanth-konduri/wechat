@@ -10,7 +10,8 @@ export function tallyPollVotes(
   messages: DecryptedMessageItem[],
   pollMessageId: string,
   optionCount: number,
-  currentUserId: string
+  currentUserId: string,
+  allowMultiple = true
 ): PollTally {
   const latestVoteByUser = new Map<string, number[]>();
 
@@ -18,7 +19,10 @@ export function tallyPollVotes(
     if (msg.deletedAt || msg.kind !== "poll_vote") continue;
     const vote = msg.decryptedPayload?.pollVote;
     if (!vote || vote.pollMessageId !== pollMessageId) continue;
-    latestVoteByUser.set(msg.senderId, vote.optionIndexes);
+    if (!Array.isArray(vote.optionIndexes)) continue;
+    const valid = [...new Set(vote.optionIndexes.filter(i => Number.isInteger(i) && i >= 0 && i < optionCount))];
+    if (!valid.length) latestVoteByUser.delete(msg.senderId);
+    else latestVoteByUser.set(msg.senderId, allowMultiple ? valid : valid.slice(0, 1));
   }
 
   const optionCounts = new Array<number>(optionCount).fill(0);

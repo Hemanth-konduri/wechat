@@ -1,0 +1,81 @@
+/* Carry the last hill into the next section, even with motion disabled. */
+.lp-scene::after {
+  content:"";position:absolute;inset:auto 0 0;height:4%;
+  background:linear-gradient(transparent,#66b994);
+}
+.landing #features {
+  position:relative;
+  padding-top:clamp(138px,14vw,230px);
+  background:linear-gradient(#66b994, #bce8d3 10%, #e9f7e9 24%, #fffdf6 52%, #fffdf6);
+}
+.lp-petals {position:absolute;inset:0 0 auto;height:clamp(130px,14vw,228px);pointer-events:none}
+.lp-petals i {
+  position:absolute;width:10px;height:10px;border-radius:50%;background:#ffc454;
+  box-shadow:0 -8px #fffdf6,8px -2px #fffdf6,5px 7px #fffdf6,-5px 7px #fffdf6,-8px -2px #fffdf6;
+}
+.lp-petals i:nth-child(1) {left:6%;top:64%;scale:1.35}
+.lp-petals i:nth-child(2) {left:22%;top:53%;scale:.65}
+.lp-petals i:nth-child(3) {left:37%;top:66%;scale:.8}
+.lp-petals i:nth-child(4) {right:39%;top:55%;scale:.6}
+.lp-petals i:nth-child(5) {right:23%;top:54%;scale:1.1}
+.lp-petals i:nth-child(6) {right:8%;top:90%}
+.lp-pastels {
+  background:linear-gradient(#fffdf6, #fff6e8 18%, #ffebeb 34%, #f2ecfa 54%, #e7f2f7 72%, #d9f1e9);
+}
+.lp-pastels .lp-split {padding-block:clamp(70px,7vw,126px)}
+.lp-story-demo>div:first-child {grid-column:2;grid-row:1}
+.lp-kicker {display:block;font-size:16px;color:var(--pine);letter-spacing:.13em;text-transform:uppercase;margin-bottom:16px;font-weight:950}
+.lp-switches {display:flex;gap:9px;flex-wrap:wrap;margin:26px 0 14px}
+.lp-switches button {
+  display:flex;align-items:center;gap:7px;border-radius:40px;background:#ffffffab;
+  color:var(--pine);border:1px solid #27746455;font-weight:800;padding:10px 16px;
+  transition:background .2s,color .2s,transform .2s;
+}
+.lp-switches button[aria-pressed=true] {background:var(--pine);color:white}
+.lp-switches button:hover {transform:translateY(-2px)}
+.lp-pastels small {display:block;font-size:15px;color:#41625c}
+.lp-demo-art {position:relative;display:grid;justify-items:center;align-items:center}
+.lp-deck {padding:22px 0}
+.lp-snapshot,.lp-deck::before,.lp-deck::after {
+  width:min(68%,286px);aspect-ratio: .78;grid-area:1/1;
+  border:8px solid white;border-radius:32px;box-shadow:0 14px 35px #63313e16;
+}
+.lp-deck::before,.lp-deck::after {content:"";background:#ffbcad;transform:rotate(-13deg) translate(-14%,2%)}
+.lp-deck::after {background:#b7dfd7;transform:rotate(13deg) translate(14%,2%)}
+.lp-snapshot {position:relative;z-index:1;background:linear-gradient(158deg,#ffe5a6,#f69f80);display:grid;place-items:center}
+.lp-snapshot>img:first-child {width:96%;transform:translateY(-6%)}
+.lp-snapshot b {position:absolute;bottom:12%;padding:4px 13px;border-radius:8px;background:white;font-size:clamp(15px,1.65vw,23px);font-weight:950;rotate:-5deg}
+.lp-snapshot svg {position:absolute;inset:0;width:100%;height:100%}
+.lp-sun-sticker {position:absolute;width:28%;top:4%;right:3%;rotate:12deg;filter:drop-shadow(0 3px 0 #fff9)}
+.lp-broadcast>img {width:min(87%,365px)}
+.lp-update {width:min(100%,380px);padding:23px 26px;background:#fffef9;border-radius:28px;box-shadow:0 16px 44px #21534518;transform:rotate(-3deg);text-align:left;margin-top:-23px}
+.lp-update strong {display:flex;align-items:center;gap:10px;color:var(--pine);font-size:21px;font-weight:900}
+.lp-update strong svg:last-child {margin-left:auto}
+.lp-update p {margin-top:8px;font-size:16px}
+.landing .lp-private {background:linear-gradient(#d9f1e9,#e6f5e6 48%,#fffdf6)}
+@media(min-width:881px) {
+  .lp-header nav {left:47%;gap:clamp(14px,2vw,40px)}
+}
+@media(min-width:881px) and (max-width:1100px) {
+  .lp-header {font-size:14px}
+  .lp-header .lp-button {padding-inline:16px}
+  .lp-header nav {gap:12px}
+}
+@media(max-width:880px) {
+  .lp-story-demo>div:first-child {grid-area:auto}
+  .lp-switches {justify-content:center}
+  .lp-pastels .lp-split {padding-block:54px}
+  .lp-pastels .lp-demo-art {margin-top:15px}
+}
+@media(max-width:480px) {
+  .lp-channel-demo h2 {font-size:9.25vw}
+  .lp-channel-demo h2 em {display:block}
+  .lp-switches {gap:6px}
+  .lp-switches button {gap:4px;font-size:14px;padding:10px 8px}
+  .lp-snapshot,.lp-deck::before,.lp-deck::after {width:66%}
+  .lp-petals i {zoom:.8}
+}
+@media(prefers-reduced-motion:no-preference) {
+  .lp-snapshot :is(b,svg,.lp-sun-sticker),.lp-update strong svg:last-child {animation:lp-pop .35s ease-out}
+}
+@keyframes lp-pop {from {opacity:0;scale:.72} 70% {scale:1.08} to {opacity:1;scale:1}}

@@ -29,6 +29,7 @@ const createChannelSchema = z.object({
     ),
   name: z.string().trim().min(1).max(60),
   description: z.string().trim().max(500).nullable().optional(),
+  iconBlobId: z.string().uuid().nullable().optional(),
   isPublic: z.boolean().default(true),
 });
 
@@ -153,7 +154,7 @@ channelsRouter.post("/", async (req: Request, res: Response) => {
     return;
   }
 
-  const { handle, name, description, isPublic } = parsed.data;
+  const { handle, name, description, iconBlobId, isPublic } = parsed.data;
 
   try {
     const [existing] = await db
@@ -175,6 +176,7 @@ channelsRouter.post("/", async (req: Request, res: Response) => {
           handle,
           name,
           description: description ?? null,
+          iconBlobId: iconBlobId ?? null,
           isPublic,
         })
         .returning();

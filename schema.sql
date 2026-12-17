@@ -36,6 +36,12 @@ CREATE TABLE users (
   updated_at        TIMESTAMPTZ NOT NULL DEFAULT now()
 );
 
+CREATE TABLE IF NOT EXISTS chat_appearance (
+  user_id UUID PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
+  revision INTEGER NOT NULL DEFAULT 1,
+  preferences JSONB NOT NULL
+);
+
 CREATE TABLE email_otps (
   id                UUID PRIMARY KEY DEFAULT gen_random_uuid(),
   email             CITEXT NOT NULL,
@@ -94,15 +100,15 @@ CREATE TABLE privacy_settings (
   user_id               UUID PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
   last_seen_vis         visibility NOT NULL DEFAULT 'contacts',
   online_vis            visibility NOT NULL DEFAULT 'everyone',  -- 'nobody' = hide online status
-  profile_photo_vis     visibility NOT NULL DEFAULT 'contacts',
+  profile_photo_vis     visibility NOT NULL DEFAULT 'everyone',
   about_vis             visibility NOT NULL DEFAULT 'contacts',
-  stories_vis           visibility NOT NULL DEFAULT 'contacts',
+  stories_vis           visibility NOT NULL DEFAULT 'everyone',
   groups_add_vis        visibility NOT NULL DEFAULT 'everyone',  -- who can add me to groups
   live_location_vis     visibility NOT NULL DEFAULT 'contacts',
   read_receipts         BOOLEAN NOT NULL DEFAULT TRUE,
   typing_indicator      BOOLEAN NOT NULL DEFAULT TRUE,
   default_disappear_sec INTEGER CHECK (default_disappear_sec IS NULL OR default_disappear_sec > 0),
-  analytics_enabled     BOOLEAN NOT NULL DEFAULT TRUE,
+  analytics_enabled     BOOLEAN NOT NULL DEFAULT FALSE,
   updated_at            TIMESTAMPTZ NOT NULL DEFAULT now()
 );
 
@@ -218,6 +224,21 @@ CREATE TABLE messages (
 CREATE INDEX ON messages(conversation_id, created_at DESC);
 CREATE INDEX ON messages(expires_at) WHERE expires_at IS NOT NULL;
 
+CREATE TABLE IF NOT EXISTS chat_cards (
+  message_id UUID PRIMARY KEY REFERENCES messages(id) ON DELETE CASCADE,
+  visibility TEXT NOT NULL CHECK (visibility IN ('private','totals','names')),
+  revision INTEGER NOT NULL DEFAULT 0,
+  closed BOOLEAN NOT NULL DEFAULT FALSE
+);
+CREATE TABLE IF NOT EXISTS chat_answers (
+  message_id UUID NOT NULL REFERENCES chat_cards(message_id) ON DELETE CASCADE,
+  user_id UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  ciphertext TEXT NOT NULL,
+  author_key TEXT,
+  voter_key TEXT,
+  PRIMARY KEY (message_id, user_id)
+);
+
 -- Per-recipient envelope (wrapped message key) + delivery/read receipts
 CREATE TABLE message_recipients (
   message_id        UUID NOT NULL REFERENCES messages(id) ON DELETE CASCADE,
@@ -274,6 +295,15 @@ CREATE TABLE story_viewers (                          -- allowed viewers + view 
   wrapped_key       BYTEA NOT NULL,                   -- story key encrypted per viewer
   viewed_at         TIMESTAMPTZ,
   PRIMARY KEY (story_id, viewer_id)
+);
+
+CREATE TABLE IF NOT EXISTS story_responses (
+  story_id UUID NOT NULL,
+  viewer_id UUID NOT NULL,
+  liked BOOLEAN NOT NULL DEFAULT FALSE,
+  vote SMALLINT CHECK (vote IN (0, 1)),
+  PRIMARY KEY (story_id, viewer_id),
+  FOREIGN KEY (story_id, viewer_id) REFERENCES story_viewers(story_id, viewer_id) ON DELETE CASCADE
 );
 
 -- ---------- CHANNELS (public broadcast, intentionally NOT E2EE) ----------
@@ -411,3 +441,17 @@ CREATE POLICY sessions_own ON sessions FOR ALL USING (
 -- DELETE FROM stories  WHERE expires_at < now();
 -- DELETE FROM media_blobs WHERE expires_at < now();      -- also delete the file from disk
 -- DELETE FROM sessions WHERE expires_at < now() OR revoked_at < now() - interval '30 days';
+
+CREATE TABLE IF NOT EXISTS privacy_requests (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  user_id UUID REFERENCES users(id) ON DELETE SET NULL,
+  kind TEXT NOT NULL CHECK (kind IN ('delete','withdraw','access','correct','grievance','nominate')),
+  details TEXT NOT NULL DEFAULT '' CHECK (length(details)<=1000),
+  status TEXT NOT NULL DEFAULT 'pending' CHECK (status IN ('pending','reviewing','completed','declined')),
+  response TEXT,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+  resolved_at TIMESTAMPTZ
+);
+CREATE UNIQUE INDEX IF NOT EXISTS privacy_one_open
+  ON privacy_requests(user_id,kind) WHERE status IN ('pending','reviewing');
+CREATE INDEX IF NOT EXISTS analytics_choice_by_user ON audit_log(user_id, id DESC) WHERE event='analytics_choice';

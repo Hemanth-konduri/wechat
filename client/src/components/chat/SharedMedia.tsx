@@ -56,7 +56,7 @@ function SharedMediaThumb({ item }: { item: SharedMediaEntry }) {
       className="relative aspect-square overflow-hidden rounded-[10px] bg-white"
     >
       {isVideo ? (
-        <div className="flex h-full w-full items-center justify-center bg-[#EEEEF2] text-[#85858F]">
+        <div className="flex h-full w-full items-center justify-center bg-[#EEEEF2] text-[#6D807C]">
           <Film className="h-5 w-5" />
         </div>
       ) : src ? (
@@ -85,11 +85,11 @@ export function SharedMedia({ mediaItems }: SharedMediaProps) {
         onClick={() => setExpanded((p) => !p)}
         className="flex w-full items-center justify-between text-left"
       >
-        <span className="text-[14px] font-semibold text-[#1D1D22]">
+        <span className="text-[14px] font-semibold text-[#203C39]">
           Shared media
         </span>
         <ChevronDown
-          className={`h-4 w-4 text-[#85858F] transition-transform duration-150 ${
+          className={`h-4 w-4 text-[#6D807C] transition-transform duration-150 ${
             expanded ? "rotate-0" : "-rotate-90"
           }`}
         />
@@ -113,7 +113,7 @@ export function SharedMedia({ mediaItems }: SharedMediaProps) {
             <button
               type="button"
               onClick={() => setShowAll((prev) => !prev)}
-              className="text-[12px] font-medium text-[#7C4DFF] transition hover:text-[#8B5CF6]"
+              className="text-[12px] font-medium text-[#1A655C] transition hover:text-[#26756B]"
             >
               {showAll ? "Show less" : "View all media"}
             </button>
