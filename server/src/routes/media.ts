@@ -1,3 +1,7 @@
+import { pipeline } from "node:stream/promises";
+import { b2 } from "../services/b2";
+import { cloudMedia, prepareCloud, purgeUnlinked, StorageFull, UploadBatch } from "../services/cloudMedia";
+import { pool } from "../db";
 import crypto, { randomUUID } from "crypto";
 import express, { Request, Response, Router } from "express";
 import { and, eq, gt, isNull } from "drizzle-orm";
@@ -90,7 +94,9 @@ async function canAccessMediaBlob(
 
   if (storyRow) return true;
 
-  const [channelPostRow] = await db
+  const [channelIcon] = await db.select({ channelId: channels.id, isPublic: channels.isPublic, ownerId: channels.ownerId })
+    .from(channels).where(and(eq(channels.iconBlobId, blob.id), eq(channels.ownerId, blob.ownerId))).limit(1);
+  const [channelPost] = await db
     .select({
       channelId: channels.id,
       isPublic: channels.isPublic,
@@ -106,6 +112,7 @@ async function canAccessMediaBlob(
     )
     .limit(1);
 
+  const channelPostRow = channelIcon ?? channelPost;
   if (channelPostRow) {
     if (channelPostRow.isPublic || channelPostRow.ownerId === viewerId) {
       return true;
@@ -183,6 +190,26 @@ mediaRouter.post(
     const storagePath = `${blobId}.bin`;
 
     try {
+      if (b2) {
+        await prepareCloud();
+        const tx = await pool.connect();
+        const batch = new UploadBatch();
+        try {
+          await tx.query("BEGIN");
+          await tx.query(`INSERT INTO media_blobs
+            (id,owner_id,storage_path,size_bytes,ciphertext_sha256,expires_at)
+            VALUES ($1,$2,$3,$4,$5,$6)`,
+            [blobId, userId, storagePath, buf.length, computedSha256, expiresAt]);
+          await batch.store(tx, { media: blobId }, [buf]);
+          await batch.commit(tx);
+        } catch (err) {
+          await batch.rollback(tx);
+          throw err;
+        } finally { tx.release(); }
+        res.status(201).json({ id: blobId, sizeBytes: buf.length,
+          ciphertextSha256: computedSha256.toString("base64"), expiresAt });
+        return;
+      }
       await mediaStorage.saveBlob(storagePath, buf);
 
       const [created] = await db
@@ -204,8 +231,12 @@ mediaRouter.post(
         expiresAt: created.expiresAt ? created.expiresAt.toISOString() : null,
       });
     } catch (err) {
-      await mediaStorage.deleteBlob(storagePath).catch(() => undefined);
-      console.error("Media upload error:", err);
+      if (!b2) await mediaStorage.deleteBlob(storagePath).catch(() => undefined);
+      if (err instanceof StorageFull) {
+        res.status(507).json({ error: err.message });
+        return;
+      }
+      console.error("Media upload error:", (err as Error).name);
       res.status(500).json({ error: "Unable to store media blob" });
     }
   }
@@ -242,12 +273,15 @@ mediaRouter.get("/:id", async (req: Request, res: Response) => {
       return;
     }
 
-    const exists = await mediaStorage.blobExists(blob.storagePath);
-    if (!exists) {
+    const remote = await cloudMedia(blob.id);
+    if (!remote && !(await mediaStorage.blobExists(blob.storagePath))) {
       res.status(404).json({ error: "Stored media file missing" });
       return;
     }
 
+    if (remote && (!remote.digest.equals(blob.ciphertextSha256) || remote.byte_count !== blob.sizeBytes))
+      throw new Error("Media integrity check failed");
+    const stream = remote ? await b2!.stream(remote) : mediaStorage.readBlobStream(blob.storagePath);
     res.setHeader("Content-Type", "application/octet-stream");
     res.setHeader("Content-Length", String(blob.sizeBytes));
     res.setHeader(
@@ -256,16 +290,10 @@ mediaRouter.get("/:id", async (req: Request, res: Response) => {
     );
     res.setHeader("Cache-Control", "private, max-age=3600");
 
-    const stream = mediaStorage.readBlobStream(blob.storagePath);
-    stream.on("error", (streamErr) => {
-      console.error("Stream error:", streamErr);
-      if (!res.headersSent) {
-        res.status(500).json({ error: "Failed to read media blob" });
-      }
-    });
-    stream.pipe(res);
+    await pipeline(stream, res);
   } catch (err) {
-    console.error("Media download error:", err);
+    if (res.destroyed || res.headersSent) return;
+    console.error("Media download error:", (err as Error).name);
     res.status(500).json({ error: "Unable to download media blob" });
   }
 });
@@ -292,6 +320,7 @@ mediaRouter.delete("/:id", async (req: Request, res: Response) => {
     }
 
     await mediaStorage.deleteBlob(deleted.storagePath);
+    void purgeUnlinked().catch(() => console.warn("B2 deletion queued for retry"));
     res.status(200).json({ ok: true });
   } catch (err) {
     console.error("Delete media error:", err);

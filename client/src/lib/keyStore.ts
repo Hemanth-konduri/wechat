@@ -76,3 +76,28 @@ export async function deleteStoredKeys(userId: string): Promise<void> {
     };
   });
 }
+
+// Keep the secondary device's sent-message key separate from the account
+// identity. This record never leaves IndexedDB or replaces the receiving key.
+export async function sentCopyKey(userId: string, create: boolean): Promise<CryptoKey | undefined> {
+  const id = "sent-copy:" + userId;
+  const candidate = create ? await crypto.subtle.generateKey(
+    { name: "AES-GCM", length: 256 }, false, ["encrypt", "decrypt"]
+  ) : undefined;
+  const db = await openKeyDb();
+  return new Promise((resolve, reject) => {
+    const tx = db.transaction(STORE_NAME, create ? "readwrite" : "readonly");
+    const store = tx.objectStore(STORE_NAME);
+    const read = store.get(id);
+    let key: CryptoKey | undefined;
+    read.onsuccess = () => {
+      key = read.result?.key;
+      if (!key && candidate) {
+        key = candidate;
+        store.add({userId: id, key});
+      }
+    };
+    tx.oncomplete = () => { db.close(); resolve(key); };
+    tx.onabort = () => { db.close(); reject(tx.error); };
+  });
+}

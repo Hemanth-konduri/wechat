@@ -157,6 +157,14 @@ channelsRouter.post("/", async (req: Request, res: Response) => {
   const { handle, name, description, iconBlobId, isPublic } = parsed.data;
 
   try {
+    if (iconBlobId) {
+      const [icon] = await db.select({id:mediaBlobs.id}).from(mediaBlobs)
+        .where(and(eq(mediaBlobs.id,iconBlobId), eq(mediaBlobs.ownerId,userId))).limit(1);
+      if (!icon) {
+        res.status(400).json({error:"Invalid channel icon"});
+        return;
+      }
+    }
     const [existing] = await db
       .select({ id: channels.id })
       .from(channels)

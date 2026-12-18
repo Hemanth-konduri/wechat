@@ -20,6 +20,8 @@ interface DynamicPanelProps {
   e2eeStatus: E2EEStatusState;
   conversations: ConversationSummary[];
   loadingConversations?: boolean;
+  loadFailure: string | null;
+  onRetryLoad: () => void;
   contacts: ContactListItem[];
   lastPreviews: Record<string, string>;
   avatarMap?: Record<string, string>;
@@ -59,6 +61,8 @@ export function DynamicPanel({
   conversations,
   loadingConversations = false,
   contacts,
+  loadFailure,
+  onRetryLoad,
   lastPreviews,
   avatarMap = {},
   activeConvId,
@@ -98,6 +102,8 @@ export function DynamicPanel({
             currentUserId={currentUser.id}
             conversations={conversations}
             loading={loadingConversations}
+            loadFailure={loadFailure}
+            onRetryLoad={onRetryLoad}
             contacts={contacts}
             lastPreviews={lastPreviews}
             avatarMap={avatarMap}

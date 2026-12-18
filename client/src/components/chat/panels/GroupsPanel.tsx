@@ -1,3 +1,4 @@
+import { iconBytes } from "../../../lib/iconUpload";
 import {
   Camera,
   Check,
@@ -170,7 +171,7 @@ export function GroupsPanel({
       let finalConv = res.conversation;
       if (groupImageFile) {
         try {
-          const bytes = new Uint8Array(await groupImageFile.arrayBuffer());
+          const bytes = await iconBytes(groupImageFile);
           const digest = await crypto.subtle.digest("SHA-256", bytes);
           const uploaded = await uploadEncryptedMedia(bytes, toBase64(digest));
           const updated = await updateGroupInfo(res.conversation.id, {

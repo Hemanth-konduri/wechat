@@ -9,9 +9,13 @@
     "build": "tsc",
     "start": "node dist/index.js",
     "typecheck": "tsc --noEmit",
+    "storage:usage": "tsx src/storageAdmin.ts",
+    "storage:migrate": "tsx src/storageAdmin.ts --migrate",
+    "storage:verify": "tsx src/storageAdmin.ts --verify",
     "db:setup": "tsx src/db/setup.ts"
   },
   "dependencies": {
+    "@aws-sdk/client-s3": "^3.1193.0",
     "bcryptjs": "^3.0.3",
     "cookie-parser": "^1.4.7",
     "cors": "^2.8.5",

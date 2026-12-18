@@ -3,7 +3,7 @@ import lettersRouter from "./routes/letters";
 import cookieParser from "cookie-parser";
 import cors from "cors";
 import express from "express";
-import { env } from "./config/env";
+import { env, clientOrigins } from "./config/env";
 import analyticsRouter from "./routes/analytics";
 import rightsRouter from "./routes/rights";
 import authRouter from "./routes/auth";
@@ -30,7 +30,8 @@ export function createApp() {
   });
   app.use(
     cors({
-      origin: env.CLIENT_URL,
+      origin: clientOrigins,
+      exposedHeaders: ["X-Ciphertext-Sha256"],
       credentials: true,
     })
   );

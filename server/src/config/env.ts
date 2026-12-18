@@ -37,6 +37,8 @@ export const env = {
     process.env.MEDIA_STORAGE_DIR || "./uploads"
   ),
   PRIVACY_EMAIL: process.env.PRIVACY_EMAIL || "kondurihemanth62@gmail.com",
+  RESEND_API_KEY: process.env.RESEND_API_KEY?.trim() || "",
+  RESEND_FROM: process.env.RESEND_FROM?.trim() || "",
   SMTP_HOST: process.env.SMTP_HOST || "smtp.gmail.com",
   SMTP_PORT: Number(process.env.SMTP_PORT) || 465,
   SMTP_SECURE: process.env.SMTP_SECURE !== "false",
@@ -44,3 +46,6 @@ export const env = {
   SMTP_PASS: process.env.SMTP_PASS || "",
   SMTP_FROM: process.env.SMTP_FROM || "",
 };
+
+// Only bundled mobile origins and the configured web client may send credentialed requests.
+export const clientOrigins = [env.CLIENT_URL, "https://localhost", "capacitor://localhost"];

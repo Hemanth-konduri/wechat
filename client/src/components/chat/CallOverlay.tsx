@@ -1,4 +1,4 @@
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   Mic,
   MicOff,
@@ -42,6 +42,7 @@ export function CallOverlay({
   onToggleCamera,
   onFlipCamera,
 }: CallOverlayProps) {
+  const [needsPlay, setNeedsPlay] = useState(false);
   const localVideoRef = useRef<HTMLVideoElement | null>(null);
   const remoteVideoRef = useRef<HTMLVideoElement | null>(null);
   const remoteAudioRef = useRef<HTMLAudioElement | null>(null);
@@ -53,12 +54,16 @@ export function CallOverlay({
   }, [localStream, call.phase]);
 
   useEffect(() => {
-    if (remoteVideoRef.current) {
-      remoteVideoRef.current.srcObject = remoteStream;
+    let cancelled = false;
+    const media = remoteVideoRef.current ?? remoteAudioRef.current;
+    setNeedsPlay(false);
+    if (media) {
+      media.srcObject = remoteStream;
+      if (remoteStream) void media.play().catch(() => {
+        if (!cancelled) setNeedsPlay(true);
+      });
     }
-    if (remoteAudioRef.current) {
-      remoteAudioRef.current.srcObject = remoteStream;
-    }
+    return () => { cancelled = true; };
   }, [remoteStream, call.phase]);
 
   if (call.phase === "idle") return null;
@@ -74,6 +79,13 @@ export function CallOverlay({
       aria-label={`${isVideo ? "Video" : "Audio"} call with ${call.peerName}`}
       className="fixed inset-0 z-50 flex flex-col justify-between bg-[#112421] text-white"
     >
+      {needsPlay && (
+        <button type="button" className="absolute left-1/2 top-1/2 z-20 -translate-x-1/2 rounded-full bg-white px-5 py-3 text-[#226f65]"
+          onClick={() => {
+            const media = remoteVideoRef.current ?? remoteAudioRef.current;
+            void media?.play().then(() => setNeedsPlay(false)).catch(() => setNeedsPlay(true));
+          }}>Tap to hear the call</button>
+      )}
       {/* Hidden audio element for audio-only calls */}
       {!isVideo && <audio ref={remoteAudioRef} autoPlay playsInline />}
 

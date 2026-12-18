@@ -1,3 +1,5 @@
+import { b2 } from "../services/b2";
+import { prepareCloud, UploadBatch, readLetterFiles, StorageFull } from "../services/cloudMedia";
 import express, { Request, Response, Router } from "express";
 import { z } from "zod";
 import { pool } from "../db";
@@ -85,9 +87,11 @@ function route(fn: (req: Request, res: Response, me: string) => Promise<void>) {
   return async (req: Request, res: Response) => {
     try {
       await preparePostOffice();
+      if (b2) await prepareCloud();
       await fn(req, res, req.auth!.userId);
     } catch (e) {
-      if (e instanceof Stop) res.status(e.code).json({ error: e.message });
+      if (e instanceof StorageFull) res.status(507).json({error:e.message});
+      else if (e instanceof Stop) res.status(e.code).json({ error: e.message });
       else if (e instanceof z.ZodError)
         res.status(400).json({ error: "Check the envelope, attachment sizes and delivery details." });
       else {
@@ -188,6 +192,7 @@ router.post(
     }
     const hash = ["pin", "question"].includes(c.lock) ? await hashPassword(secret(v.answer)) : null;
     const tx = await pool.connect();
+    const batch = new UploadBatch();
     try {
       await tx.query("BEGIN");
       await tx.query("SELECT id FROM users WHERE id=$1 FOR UPDATE", [me]);
@@ -239,11 +244,12 @@ router.post(
           hash,
         ],
       );
-      for (const [i, file] of files.entries())
+      if (b2) await batch.store(tx, { letter: v.id }, files);
+      else for (const [i, file] of files.entries())
         await tx.query("INSERT INTO letter_attachments VALUES($1,$2,$3)", [v.id, i, file]);
-      await tx.query("COMMIT");
+      await batch.commit(tx);
     } catch (e) {
-      await tx.query("ROLLBACK");
+      await batch.rollback(tx);
       throw e;
     } finally {
       tx.release();
@@ -325,14 +331,10 @@ router.post(
             if (receipt) ping = l.sender;
           }
           if (action === "read") {
-            const files = await tx.query(
-              "SELECT payload FROM letter_attachments WHERE letter_id=$1 ORDER BY position",
-              [id],
-            );
             result = {
               body: l.body,
               key: receiving ? l.recipient_key : l.sender_key,
-              files: files.rows.map((f) => f.payload.toString("base64")),
+              files: await readLetterFiles(tx, id),
             };
           }
         } else if (action === "save" && (!receiving || l.opened)) {

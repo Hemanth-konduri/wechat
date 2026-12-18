@@ -101,14 +101,14 @@ export function SafetyNumberModal({ onClose }: SafetyNumberModalProps) {
               <p className="text-xs text-amber-700">
                 This account already has an identity key on the server (
                 <span className="font-mono">{e2eeStatus.serverFingerprint}</span>
-                ), but the private keys are not on this browser. New keys replace the active device for future messages and cannot unlock previous letters.
+                ), but another device receives new encrypted messages. Switching here changes where future replies arrive. Messages and letters encrypted for the other device will remain there.
               </p>
               <button
                 type="button"
                 onClick={resetDeviceKeys}
                 className="rounded-full bg-amber-600 px-4 py-2 text-xs font-semibold text-white transition hover:bg-amber-500"
               >
-                Generate New Keys For This Device
+                Receive new messages on this device
               </button>
             </div>
           )}

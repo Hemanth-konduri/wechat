@@ -7,6 +7,7 @@ import {
 import { computeFingerprint, fromBase64, toBase64 } from "./encoding";
 import {
   getStoredKeys,
+  sentCopyKey,
   saveStoredKeys,
   type StoredKeyRecord,
 } from "./keyStore";
@@ -178,7 +179,7 @@ export function initializeOrSyncKeys(userId: string): Promise<E2EEStatusState> {
   return sync;
 }
 
-async function syncKeys(userId: string): Promise<E2EEStatusState> {
+async function syncKeys(userId: string, activate = false): Promise<E2EEStatusState> {
   const [serverStatus, localKeys] = await Promise.all([
     fetchKeyStatus(),
     getStoredKeys(userId),
@@ -188,12 +189,14 @@ async function syncKeys(userId: string): Promise<E2EEStatusState> {
     return generateAndPublishBundle(userId, false);
   }
 
-  if (serverStatus.hasIdentityKey && !localKeys) {
+  if (serverStatus.hasIdentityKey && serverStatus.identityPub !== localKeys?.identityPubB64 && !activate) {
     return {
       state: "missing_local_keys",
       serverFingerprint: serverStatus.fingerprint || "",
     };
   }
+
+  if (!localKeys && activate) return generateAndPublishBundle(userId, true);
 
   if (
     localKeys &&
@@ -286,7 +289,7 @@ async function syncKeys(userId: string): Promise<E2EEStatusState> {
 export async function rotateDeviceKeys(
   userId: string
 ): Promise<E2EEStatusState> {
-  return withDeviceLock(userId, () => generateAndPublishBundle(userId, true));
+  return withDeviceLock(userId, () => syncKeys(userId, true));
 }
 
 const messageKeyCache = new Map<string, CryptoKey>();
@@ -300,6 +303,7 @@ interface WrappedKeyEnvelope {
   pkId: number;
   iv: string;
   ct: string;
+  sentCopy?: string;
 }
 
 async function encryptBytesWithAesGcm(
@@ -380,7 +384,8 @@ async function deriveWrappingKey(
 
 async function wrapKeyForBundle(
   msgKeyRaw: Uint8Array<ArrayBuffer>,
-  bundle: PrekeyBundleResponse
+  bundle: PrekeyBundleResponse,
+  senderId?: string
 ): Promise<string> {
   const isValid = await verifyPrekeyBundle(bundle);
   if (!isValid) {
@@ -424,12 +429,19 @@ async function wrapKeyForBundle(
     ct: toBase64(wrappedBuffer),
   };
 
+  // Older clients still unwrap the standard account envelope above.
+  if (senderId === bundle.userId && (await getStoredKeys(senderId))?.identityPubB64 !== bundle.identityPub) {
+    const local = await sentCopyKey(senderId, true);
+    if (!local) throw new Error("Unable to save the sent copy on this device");
+    envelope.sentCopy = await encryptBytesWithAesGcm(local, msgKeyRaw);
+  }
   return toBase64(textEncoder.encode(JSON.stringify(envelope)));
 }
 
 export async function encryptMessageForMembers(
   plaintextObj: MessagePlaintextPayload,
-  memberIds: string[]
+  memberIds: string[],
+  senderId?: string
 ): Promise<{
   ciphertext: string;
   recipients: Array<{ recipientId: string; wrappedKey: string }>;
@@ -457,7 +469,7 @@ export async function encryptMessageForMembers(
   const recipients = await Promise.all(
     bundles.map(async (bundle) => ({
       recipientId: bundle.userId,
-      wrappedKey: await wrapKeyForBundle(msgKeyRaw, bundle),
+      wrappedKey: await wrapKeyForBundle(msgKeyRaw, bundle, senderId),
     }))
   );
 
@@ -469,8 +481,9 @@ export async function unwrapMessageKey(
   wrappedKeyB64: string,
   messageId?: string
 ): Promise<CryptoKey> {
+  const cacheId = userId + ":" + messageId;
   if (messageId) {
-    const cached = messageKeyCache.get(messageId);
+    const cached = messageKeyCache.get(cacheId);
     if (cached) return cached;
   }
 
@@ -478,6 +491,12 @@ export async function unwrapMessageKey(
   const envelope = JSON.parse(envelopeJson) as WrappedKeyEnvelope;
   if (envelope.v !== 1) {
     throw new Error("Unsupported wrapped key version");
+  }
+
+  const copy = envelope.sentCopy && await sentCopyKey(userId, false);
+  if (copy && envelope.sentCopy) {
+    const raw = await decryptBytesWithAesGcm(copy, envelope.sentCopy);
+    return crypto.subtle.importKey("raw", raw, "AES-GCM", false, ["encrypt", "decrypt"]);
   }
 
   const localKeys = await getStoredKeys(userId);
@@ -514,7 +533,7 @@ export async function unwrapMessageKey(
   );
 
   if (messageId) {
-    messageKeyCache.set(messageId, msgKey);
+    messageKeyCache.set(cacheId, msgKey);
   }
 
   return msgKey;

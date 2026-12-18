@@ -29,6 +29,10 @@ test("login accepts the browser origin when CLIENT_URL has a trailing slash", as
     body: "{}",
   });
   // Empty input should reach validation without querying a real account.
-  assert.equal((await login(origin)).status, 400);
+  for (const allowed of [origin, "https://localhost", "capacitor://localhost"]) {
+    const response = await login(allowed);
+    assert.equal(response.status, 400);
+    assert.equal(response.headers.get("access-control-allow-origin"), allowed);
+  }
   assert.equal((await login("https://other.example")).status, 403);
 });

@@ -5,7 +5,7 @@ import http from "http";
 dns.setDefaultResultOrder("ipv4first");
 import { Server } from "socket.io";
 import { createApp } from "./app";
-import { env } from "./config/env";
+import { env, clientOrigins } from "./config/env";
 import { startCleanupJobs } from "./jobs/cleanup";
 import { registerChatHandlers } from "./sockets/chatSocket";
 import {
@@ -25,7 +25,7 @@ const io = new Server<
   SocketData
 >(httpServer, {
   cors: {
-    origin: env.CLIENT_URL,
+    origin: clientOrigins,
     methods: ["GET", "POST"],
     credentials: true,
   },

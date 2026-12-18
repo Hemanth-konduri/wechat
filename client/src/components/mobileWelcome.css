@@ -1,0 +1,32 @@
+.breev-intro {
+  background: url(/meadow.svg) center bottom / auto 19% no-repeat, linear-gradient(#e1f3eb, #fffbf3 46%, #fff4e6);
+  color: #203c39;
+  min-height: 100dvh;
+  text-align: center;
+  display: grid;
+  justify-items: center;
+  overflow: auto;
+}
+.breev-launch { align-content:center; }
+.breev-intro h1 { font-size:clamp(26px,7vw,34px); font-weight:850; line-height:1.13; letter-spacing:-.04em; margin:10px 0 14px; }
+.breev-launch h1 { font-size:56px; margin-bottom:6px; }
+.breev-intro p { color:#506962; line-height:1.55; max-width:34ch; margin:auto; }
+.welcome-wrap { display:flex; flex-direction:column; width:min(100%,480px); padding:18px 26px 24px; }
+.welcome-wrap header { display:flex; align-items:center; gap:6px; font-size:24px; font-weight:850; letter-spacing:-.04em; }
+.welcome-wrap button { color:#22685f; min-height:46px; font-size:15px; font-weight:750; }
+.welcome-wrap header button { margin-left:auto; padding:0 12px; }
+.welcome-wrap article { flex:1; display:grid; justify-items:center; align-content:center; padding-top:12px; touch-action:pan-y; }
+.welcome-wrap article div { border-radius:48% 52% 44% 56% / 59% 45% 55% 41%; width:min(72vw,34dvh,300px); aspect-ratio:1; display:grid; place-items:center; margin-bottom:clamp(16px,4vh,38px); }
+.welcome-wrap article img { width:90%; max-height:100%; object-fit:contain; }
+.welcome-wrap strong { font-size:12px; color:#26756b; text-transform:uppercase; letter-spacing:.16em; }
+.welcome-wrap nav { margin:8px 0 12px; }
+.welcome-wrap nav button { width:36px; }
+.welcome-wrap nav button::before { content:""; display:block; background:#b4cec4; width:9px; height:9px; border-radius:20px; margin:auto; }
+.welcome-wrap nav button[aria-current=true]::before { background:#26756b; width:28px; }
+.welcome-wrap .welcome-next { background:#226f65; color:white; border-radius:22px; min-height:56px; font-size:17px; box-shadow:0 6px 16px #226f6520; }
+.welcome-next span { margin-left:8px; }
+@media (prefers-reduced-motion:no-preference) {
+  .welcome-wrap article, .breev-launch img { animation:breev-arrive .44s ease-out both; }
+  .welcome-wrap nav button::before { transition:width .25s; }
+}
+@keyframes breev-arrive { from { opacity:0; transform:translateY(12px) scale(.96); } }

@@ -1,3 +1,4 @@
+import { purgeUnlinked } from "../services/cloudMedia";
 import { Pool } from "pg";
 import { lt } from "drizzle-orm";
 import { env } from "../config/env";
@@ -46,6 +47,7 @@ export async function runMinuteCleanup(): Promise<void> {
       });
     }
 
+    await purgeUnlinked().catch(() => console.warn("B2 cleanup deferred until next tick"));
     const admin = getAdminPool();
     if (admin) {
       await admin.query("DELETE FROM messages WHERE expires_at < now()");

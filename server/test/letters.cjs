@@ -4,6 +4,8 @@ if (!["127.0.0.1", "localhost"].includes(url.hostname) || url.protocol !== "post
   throw Error("Use local test PostgreSQL");
 process.env.DATABASE_URL = url.toString();
 process.env.NODE_ENV = "test";
+// Never connect the disposable DB fixture to a developer's real bucket.
+for (const key of ["B2_REGION","B2_ENDPOINT","B2_BUCKET_NAME","B2_APPLICATION_KEY","B2_KEY_ID"]) process.env[key] = "";
 process.env.JWT_ACCESS_SECRET = require("crypto").randomUUID();
 const { randomUUID: id } = require("crypto"),
   assert = require("node:assert/strict");

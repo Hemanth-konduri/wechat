@@ -1,3 +1,4 @@
+import { refreshAuthSession } from "../lib/api";
 import { Bree } from "./bree/Bree";
 import { CallOverlay } from "./chat/CallOverlay";
 import { SafetyNumberModal } from "./SafetyNumberModal";
@@ -131,6 +132,8 @@ export function ChatWorkspace({
   const [conversations, setConversations] = useState<ConversationSummary[]>(
     () => (isPreview && devPreview ? devPreview.conversations : [])
   );
+  const [chatLoadFailed, setChatLoadFailed] = useState(false);
+  const [contactLoadFailed, setContactLoadFailed] = useState(false);
   const [loadingConversations, setLoadingConversations] = useState(!isPreview);
   const [contacts, setContacts] = useState<ContactListItem[]>(() =>
     isPreview && devPreview ? devPreview.contacts : []
@@ -308,6 +311,7 @@ export function ChatWorkspace({
     if (isPreview) return;
     try {
       const res = await fetchConversations();
+      setChatLoadFailed(false);
       setConversations(res.conversations);
 
       setActiveConvId((prev) => {
@@ -338,10 +342,8 @@ export function ChatWorkspace({
         })
       );
       setLastPreviews(Object.fromEntries(previewEntries));
-    } catch (err) {
-      setError(
-        err instanceof ApiError ? err.message : "Failed to load conversations"
-      );
+    } catch {
+      setChatLoadFailed(true);
     } finally {
       setLoadingConversations(false);
     }
@@ -349,8 +351,11 @@ export function ChatWorkspace({
 
   const loadContacts = useCallback(() => {
     void fetchContactsOverview()
-      .then((res) => setContacts(res.contacts))
-      .catch(() => undefined);
+      .then((res) => {
+        setContacts(res.contacts);
+        setContactLoadFailed(false);
+      })
+      .catch(() => setContactLoadFailed(true));
   }, []);
 
   useEffect(() => {
@@ -527,19 +532,42 @@ export function ChatWorkspace({
   useEffect(() => {
     if (isPreview) return;
 
-    socket.auth = { token: accessToken };
     setIsSocketConnected(socket.connected);
     if (!socket.connected) {
       socket.connect();
     }
 
     const onConnect = () => {
+      attemptedRefresh = false;
       setIsSocketConnected(true);
       setStoriesRefreshKey((key) => key + 1);
       void loadConversations();
       void loadContacts();
     };
     const onDisconnect = () => setIsSocketConnected(false);
+    let active = true;
+    let attemptedRefresh = false;
+    const onConnectionError = async (error: Error) => {
+      setIsSocketConnected(false);
+      if (!attemptedRefresh && error.message.startsWith("Unauthorized:")) {
+        attemptedRefresh = true;
+        const refreshed = await refreshAuthSession();
+        if (refreshed && active) socket.connect();
+        else attemptedRefresh = false;
+      }
+    };
+    const resume = () => {
+      if (document.hidden || !navigator.onLine) return;
+      if (!socket.connected) socket.connect();
+      else {
+        void loadContacts();
+        void loadConversations();
+      }
+    };
+    socket.on("connect_error", onConnectionError);
+    document.addEventListener("visibilitychange", resume);
+    window.addEventListener("online", resume);
+    window.addEventListener("breev-resume", resume);
 
     const onNewMessage = async (rawMsg: EncryptedMessageItem) => {
       const dec = await decryptItem(rawMsg);
@@ -795,6 +823,11 @@ export function ChatWorkspace({
     socket.on("story_posted", onStoryPosted);
 
     return () => {
+      active = false;
+      socket.off("connect_error", onConnectionError);
+      document.removeEventListener("visibilitychange", resume);
+      window.removeEventListener("online", resume);
+      window.removeEventListener("breev-resume", resume);
       socket.off("connect", onConnect);
       socket.off("disconnect", onDisconnect);
       socket.off("new_message", onNewMessage);
@@ -1049,7 +1082,8 @@ export function ChatWorkspace({
     const memberIds = activeConversation.members.map((m) => m.userId);
     const encrypted = await encryptMessageForMembers(
       { text: caption, media: mediaMeta },
-      memberIds
+      memberIds,
+      currentUser.id
     );
     const res = await sendEncryptedMessage({
       conversationId: activeConversation.id,
@@ -1184,7 +1218,8 @@ export function ChatWorkspace({
       const memberIds = activeConversation.members.map((m) => m.userId);
       const encrypted = await encryptMessageForMembers(
         { text: trimmed },
-        memberIds
+        memberIds,
+        currentUser.id
       );
 
       const res = await sendEncryptedMessage({
@@ -1278,7 +1313,7 @@ export function ChatWorkspace({
     }
     setError(null);
     const memberIds = activeConversation.members.map((m) => m.userId);
-    const encrypted = await encryptMessageForMembers(payload, memberIds);
+    const encrypted = await encryptMessageForMembers(payload, memberIds, currentUser.id);
     const res = await sendEncryptedMessage({
       visibility: payload.visibility,
       finalize: payload.result ? { id: payload.result.id, revision: payload.result.revision } : undefined,
@@ -1627,6 +1662,12 @@ export function ChatWorkspace({
       e2eeStatus={e2eeStatus}
       conversations={conversations}
       loadingConversations={loadingConversations}
+      loadFailure={chatLoadFailed ? "Couldn't load chats." : contactLoadFailed ? "Couldn't load contacts." : null}
+      onRetryLoad={() => {
+        setLoadingConversations(true);
+        void loadConversations();
+        loadContacts();
+      }}
       contacts={contacts}
       lastPreviews={lastPreviews}
       avatarMap={avatarMap}
@@ -1723,7 +1764,8 @@ export function ChatWorkspace({
             );
             const encrypted = await encryptMessageForMembers(
               { text: `Replied to story: ${reply}` },
-              memberIds
+              memberIds,
+              currentUser.id
             );
             await sendEncryptedMessage({
               conversationId: targetConv.id,
@@ -1866,6 +1908,12 @@ export function ChatWorkspace({
             />
           </div>
 
+          {!isPreview && e2eeStatus.state === "missing_local_keys" && (
+            <button type="button" onClick={() => setShowDeviceSetup(true)}
+              className="mx-4 mb-2 rounded-xl bg-amber-50 p-3 text-sm text-amber-900">
+              You can send here. Replies go to your original device. Tap to review device setup.
+            </button>
+          )}
           {!isPreview && e2eeStatus.state === "error" && (
             <button
               type="button"
@@ -1881,7 +1929,7 @@ export function ChatWorkspace({
             replyTo={replyTo}
             editingMsg={editingMsg}
             sending={sending}
-            disabled={!isPreview && e2eeStatus.state !== "ready"}
+            disabled={!isPreview && e2eeStatus.state !== "ready" && e2eeStatus.state !== "missing_local_keys"}
             enterToSend={enterToSend}
             onChangeText={handleComposerChange}
             onPickFiles={(files) => {

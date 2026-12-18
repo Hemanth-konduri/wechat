@@ -1,3 +1,4 @@
+import { iconBytes } from "../../../lib/iconUpload";
 import { Camera, ChevronLeft, Globe, LockKeyhole, Plus } from "lucide-react";
 import { FormEvent, useEffect, useState } from "react";
 import { ApiError, createChannel, uploadEncryptedMedia } from "../../../lib/api";
@@ -56,7 +57,7 @@ export function CreateChannelView({ isPreview, onBack, onCreated }: CreateProps)
     try {
       let iconBlobId: string | null = null;
       if (icon) {
-        const bytes = new Uint8Array(await icon.arrayBuffer());
+        const bytes = await iconBytes(icon);
         const digest = await crypto.subtle.digest("SHA-256", bytes);
         iconBlobId = (await uploadEncryptedMedia(bytes, toBase64(digest))).id;
       }

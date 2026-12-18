@@ -1,3 +1,5 @@
+import { Capacitor } from "@capacitor/core";
+import { socket } from "../lib/socket";
 import type { Acceptance } from "../components/privacy/Consent";
 import {
   createContext,
@@ -47,6 +49,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       setAccessToken(auth.accessToken);
       setApiAccessToken(auth.accessToken);
     } else {
+      socket.disconnect();
       setUser(null);
       setAccessToken(null);
       setApiAccessToken(null);
@@ -62,6 +65,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, [applyAuth]);
 
   useEffect(() => {
+    // A fresh install has no session. Show the tour even when offline.
+    if (Capacitor.isNativePlatform() && !localStorage.getItem("breev.welcomed")) {
+      setIsLoading(false);
+      return;
+    }
     let mounted = true;
     refreshAuthSession()
       .then((res) => {
@@ -89,12 +97,6 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setE2eeStatus({ state: "syncing" });
 
     initializeOrSyncKeys(user.id)
-      .then((status) => {
-        if (status.state === "missing_local_keys") {
-          return rotateDeviceKeys(user.id);
-        }
-        return status;
-      })
       .then((status) => {
         if (active) setE2eeStatus(status);
       })
@@ -141,7 +143,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     if (!user) return;
     setE2eeStatus({ state: "syncing" });
     try {
-      const status = await rotateDeviceKeys(user.id);
+      const status = e2eeStatus.state === "missing_local_keys"
+        ? await rotateDeviceKeys(user.id)
+        : await initializeOrSyncKeys(user.id);
       setE2eeStatus(status);
     } catch (err) {
       setE2eeStatus({
@@ -150,7 +154,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           err instanceof Error ? err.message : "Failed to reset device keys",
       });
     }
-  }, [user]);
+  }, [user, e2eeStatus.state]);
 
   const updateUserState = useCallback((nextUser: AuthUser) => {
     setUser(nextUser);

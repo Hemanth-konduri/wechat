@@ -57,7 +57,7 @@ function buildIceServers(): RTCIceServer[] {
   const turnUrl = import.meta.env.VITE_TURN_URL;
   if (turnUrl) {
     servers.push({
-      urls: turnUrl,
+      urls: turnUrl.split(",").map((url: string) => url.trim()).filter(Boolean),
       username: import.meta.env.VITE_TURN_USERNAME || undefined,
       credential: import.meta.env.VITE_TURN_CREDENTIAL || undefined,
     });
@@ -87,6 +87,7 @@ export function useWebRtcCall({
   const pcRef = useRef<RTCPeerConnection | null>(null);
   const localStreamRef = useRef<MediaStream | null>(null);
   const pendingOfferRef = useRef<RTCSessionDescriptionInit | null>(null);
+  const mediaGeneration = useRef(0);
   const pendingCandidatesRef = useRef<RTCIceCandidateInit[]>([]);
   const ringTimeoutRef = useRef<number | null>(null);
   const resetTimeoutRef = useRef<number | null>(null);
@@ -103,6 +104,7 @@ export function useWebRtcCall({
   }, []);
 
   const stopStreamsAndPc = useCallback(() => {
+    mediaGeneration.current++;
     if (pcRef.current) {
       pcRef.current.onicecandidate = null;
       pcRef.current.ontrack = null;
@@ -182,6 +184,7 @@ export function useWebRtcCall({
           pc.connectionState === "closed"
         ) {
           if (callRef.current.phase !== "ended" && callRef.current.phase !== "idle") {
+            socket.emit("call_end", {callId, targetUserId, reason:"ended"});
             finishCall("Connection lost");
           }
         }
@@ -198,10 +201,15 @@ export function useWebRtcCall({
       if (!navigator.mediaDevices?.getUserMedia) {
         throw new Error("Calling is not supported in this browser.");
       }
+      const generation = mediaGeneration.current;
       const stream = await navigator.mediaDevices.getUserMedia({
         audio: true,
         video: mediaType === "video" ? { facingMode } : false,
       });
+      if (generation !== mediaGeneration.current) {
+        stream.getTracks().forEach(track => track.stop());
+        return null;
+      }
       localStreamRef.current = stream;
       setLocalStream(stream);
       return stream;
@@ -257,6 +265,7 @@ export function useWebRtcCall({
 
       try {
         const stream = await acquireMedia(mediaType, "user");
+        if (!stream) return null;
         const pc = createPeerConnection(callId, targetUserId);
         stream.getTracks().forEach((track) => pc.addTrack(track, stream));
 
@@ -321,6 +330,7 @@ export function useWebRtcCall({
 
     try {
       const stream = await acquireMedia(active.mediaType, "user");
+      if (!stream) return;
       const pc = createPeerConnection(active.callId, active.peerId);
       stream.getTracks().forEach((track) => pc.addTrack(track, stream));
 
@@ -455,7 +465,7 @@ export function useWebRtcCall({
       pendingOfferRef.current = payload.sdp;
       pendingCandidatesRef.current = [];
       setElapsedSeconds(0);
-      setCall({
+      callRef.current = {
         phase: "incoming",
         callId: payload.callId,
         conversationId: payload.conversationId,
@@ -472,7 +482,8 @@ export function useWebRtcCall({
             ? "Incoming video call"
             : "Incoming audio call",
         startedAt: null,
-      });
+      };
+      setCall(callRef.current);
 
       ringTimeoutRef.current = window.setTimeout(() => {
         if (
@@ -504,6 +515,7 @@ export function useWebRtcCall({
         }
         pendingCandidatesRef.current = [];
       } catch {
+        socket.emit("call_end", {callId: active.callId, targetUserId: active.peerId, reason:"ended"});
         finishCall("Connection failed");
       }
     };
@@ -549,6 +561,12 @@ export function useWebRtcCall({
       finishCall(text);
     };
 
+    const onDisconnect = () => {
+      if (callRef.current.phase !== "idle" && callRef.current.phase !== "ended") {
+        finishCall("Connection lost");
+      }
+    };
+    socket.on("disconnect", onDisconnect);
     socket.on("call_offer", onOffer);
     socket.on("call_answer", onAnswer);
     socket.on("call_ice", onIce);
@@ -556,6 +574,7 @@ export function useWebRtcCall({
     socket.on("call_unavailable", onUnavailable);
 
     return () => {
+      socket.off("disconnect", onDisconnect);
       socket.off("call_offer", onOffer);
       socket.off("call_answer", onAnswer);
       socket.off("call_ice", onIce);

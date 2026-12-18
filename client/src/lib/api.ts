@@ -1,3 +1,5 @@
+import { fromBase64, toBase64 } from "./encoding";
+import { Capacitor, CapacitorHttp } from "@capacitor/core";
 import type { Acceptance } from "../components/privacy/Consent";
 import type {
   AuthResponse,
@@ -36,7 +38,53 @@ import type {
   UserAnalyticsResponse,
 } from "../types/community";
 
-const API_BASE = (import.meta.env.VITE_API_URL || "").trim().replace(/\/+$/, "");
+export const API_BASE = (import.meta.env.VITE_API_URL || "").trim().replace(/\/+$/, "") ||
+  (Capacitor.isNativePlatform() ? "https://wechat-1pkt.onrender.com" : "");
+
+export function currentAccessToken() { return accessTokenRef; }
+
+// Use one transport for the entire authenticated session. WebView fetch cannot
+// read responses from deployments that allow only the website's CORS origin.
+async function request(path: string, options: RequestInit, binary = false) {
+  const url = API_BASE + path;
+  if (!Capacitor.isNativePlatform()) return fetch(url, options);
+
+  options.signal?.throwIfAborted();
+  const headers = Object.fromEntries(new Headers(options.headers).entries());
+  if (headers["content-type"]) {
+    headers["Content-Type"] = headers["content-type"];
+    delete headers["content-type"];
+  }
+  const body = options.body;
+  const upload = body instanceof Uint8Array;
+  if (body != null && !upload && typeof body !== "string") {
+    throw new TypeError("Unsupported mobile request body");
+  }
+  const isEmailRequest = /^\/api\/auth\/(register|forgot-password)\/(start|resend)$/.test(path);
+  const result = await CapacitorHttp.request({
+    url, method: options.method ?? "GET", headers,
+    data: upload ? toBase64(body) : typeof body === "string" ? JSON.parse(body) : undefined,
+    dataType: upload ? "file" : undefined,
+    responseType: binary ? "arraybuffer" : "json",
+    connectTimeout: 30000, readTimeout: isEmailRequest ? 30000 : 65000,
+  }).catch((err: unknown) => {
+    if (isEmailRequest) {
+      throw new ApiError("The server did not confirm email delivery. Check your inbox, then try again in a minute.", 503);
+    }
+    throw err;
+  });
+  options.signal?.throwIfAborted();
+
+  const empty = [204, 205, 304].includes(result.status);
+  const data = empty ? null : binary && result.status === 200
+    ? fromBase64(result.data)
+    : JSON.stringify(result.data);
+  const responseHeaders = new Headers();
+  for (const [name, value] of Object.entries(result.headers ?? {})) {
+    if (name.toLowerCase() === "x-ciphertext-sha256") responseHeaders.set(name, value);
+  }
+  return new Response(data, { status: result.status, headers: responseHeaders });
+}
 
 export class ApiError extends Error {
   status: number;
@@ -71,9 +119,10 @@ export async function refreshAuthSession(): Promise<AuthResponse | null> {
     return refreshPromise;
   }
 
+  const previousToken = accessTokenRef;
   refreshPromise = (async () => {
     try {
-      const res = await fetch(`${API_BASE}/api/auth/refresh`, {
+      const res = await request("/api/auth/refresh", {
         method: "POST",
         headers: { "X-WeChat-Request": "1" },
         credentials: "include",
@@ -82,6 +131,7 @@ export async function refreshAuthSession(): Promise<AuthResponse | null> {
         return null;
       }
       const data = (await res.json()) as AuthResponse;
+      if (accessTokenRef !== previousToken) return null;
       accessTokenRef = data.accessToken;
       return data;
     } catch {
@@ -108,7 +158,7 @@ export async function apiFetch<T>(
     headers.set("Authorization", `Bearer ${accessTokenRef}`);
   }
 
-  const res = await fetch(`${API_BASE}${path}`, {
+  const res = await request(path, {
     ...options,
     headers,
     credentials: "include",
@@ -641,10 +691,7 @@ export async function downloadEncryptedMedia(
     if (accessTokenRef) {
       headers.set("Authorization", `Bearer ${accessTokenRef}`);
     }
-    return fetch(`${API_BASE}/api/media/${blobId}`, {
-      headers,
-      credentials: "include",
-    });
+    return request("/api/media/" + blobId, { headers, credentials: "include" }, true);
   };
 
   let res = await performFetch();

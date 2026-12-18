@@ -27,6 +27,8 @@ interface ConversationListProps {
   currentUserId: string;
   conversations: ConversationSummary[];
   loading?: boolean;
+  loadFailure: string | null;
+  onRetryLoad: () => void;
   contacts: ContactListItem[];
   lastPreviews: Record<string, string>;
   avatarMap?: Record<string, string>;
@@ -47,6 +49,8 @@ export function ConversationList({
   conversations,
   loading = false,
   contacts,
+  loadFailure,
+  onRetryLoad,
   lastPreviews,
   avatarMap = {},
   activeConvId,
@@ -63,6 +67,7 @@ export function ConversationList({
   const [filter, setFilter] = useState<ChatFilterTab>("all");
   const [moreOpen, setMoreOpen] = useState(false);
   const [userResults, setUserResults] = useState<UserSearchResult[]>([]);
+  const [searchFailed, setSearchFailed] = useState(false);
   const [searchingUsers, setSearchingUsers] = useState(false);
   const moreRef = useRef<HTMLDivElement | null>(null);
 
@@ -80,6 +85,7 @@ export function ConversationList({
   const cleanedQuery = query.replace(/^@/, "");
 
   useEffect(() => {
+    setSearchFailed(false);
     if (isPreview || cleanedQuery.length < 2) {
       setUserResults([]);
       setSearchingUsers(false);
@@ -94,7 +100,10 @@ export function ConversationList({
           if (!cancelled) setUserResults(res.users);
         })
         .catch(() => {
-          if (!cancelled) setUserResults([]);
+          if (!cancelled) {
+            setUserResults([]);
+            setSearchFailed(true);
+          }
         })
         .finally(() => {
           if (!cancelled) setSearchingUsers(false);
@@ -303,12 +312,18 @@ export function ConversationList({
 
       {/* Scrollable Conversations */}
       <div className="flex-1 overflow-y-auto pb-4 thin-scroll">
+        {loadFailure && !loading && (
+          <div role="alert" className="mx-4 rounded-2xl bg-amber-50 p-4 text-sm text-amber-900">
+            {loadFailure} <button className="font-bold underline" onClick={onRetryLoad}>Try again</button>
+          </div>
+        )}
+        {searchFailed && <p role="alert" className="px-5 py-3 text-sm text-amber-900">Could not search people. Check your connection and try again.</p>}
         {loading && conversations.length === 0 ? (
           <PanelRowSkeletons count={6} />
         ) : visibleConversations.length === 0 &&
           matchingContacts.length === 0 &&
           extraUsers.length === 0 &&
-          !searchingUsers ? (
+          !loadFailure && !searchFailed && !searchingUsers ? (
           <div className="flex flex-col items-center px-6 py-10 text-center">
             <img
               src={

@@ -34,12 +34,14 @@ export function NewChatPanel({
   const [query, setQuery] = useState("");
   const [submitting, setSubmitting] = useState(false);
   const [userResults, setUserResults] = useState<UserSearchResult[]>([]);
+  const [searchFailed, setSearchFailed] = useState(false);
   const [searchingUsers, setSearchingUsers] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   const cleanedQuery = query.trim().toLowerCase().replace(/^@/, "");
 
   useEffect(() => {
+    setSearchFailed(false);
     if (isPreview || cleanedQuery.length < 2) {
       setUserResults([]);
       setSearchingUsers(false);
@@ -54,7 +56,10 @@ export function NewChatPanel({
           if (!cancelled) setUserResults(res.users);
         })
         .catch(() => {
-          if (!cancelled) setUserResults([]);
+          if (!cancelled) {
+            setUserResults([]);
+            setSearchFailed(true);
+          }
         })
         .finally(() => {
           if (!cancelled) setSearchingUsers(false);
@@ -151,6 +156,7 @@ export function NewChatPanel({
         </div>
       )}
 
+      {searchFailed && <p role="alert" className="px-5 py-3 text-sm text-amber-900">Could not search people. Check your connection and try again.</p>}
       {/* Actions & Contacts */}
       <div className="flex-1 overflow-y-auto pb-4 thin-scroll">
         <div className="px-2 pb-2">

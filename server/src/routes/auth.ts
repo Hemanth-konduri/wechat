@@ -2,7 +2,7 @@ import { submitWithoutSession } from "./rights";
 import { Request, Response, Router } from "express";
 import { and, desc, eq, gt, isNull, or } from "drizzle-orm";
 import { z } from "zod";
-import { env } from "../config/env";
+import { env, clientOrigins } from "../config/env";
 import { db, withUserTx } from "../db";
 import {
   auditLog,
@@ -79,7 +79,7 @@ authRouter.use((req,res,next)=>{
   if(req.method!=="GET" && req.method!=="HEAD"){
     const origin=req.get("Origin");
     const local=env.NODE_ENV!=="production" && /^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(origin || "");
-    if(origin ? origin!==env.CLIENT_URL && !local : req.get("X-WeChat-Request")!=="1"){
+    if(origin ? !clientOrigins.includes(origin) && !local : req.get("X-WeChat-Request")!=="1"){
       res.status(403).json({error:"Request origin not allowed."});return;
     }
   }
@@ -144,7 +144,7 @@ function refreshCookieOptions() {
   return {
     httpOnly: true,
     secure: env.COOKIE_SECURE,
-    sameSite: "lax" as const,
+    sameSite: env.COOKIE_SECURE ? "none" as const : "lax" as const,
     path: "/api/auth",
     maxAge: env.REFRESH_TOKEN_EXPIRES_DAYS * 24 * 60 * 60 * 1000,
   };

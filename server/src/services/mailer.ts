@@ -14,13 +14,17 @@ let cachedTransporter: Transporter | null = null;
 function getTransporter(): Transporter {
   if (!env.SMTP_USER || !env.SMTP_PASS) {
     throw new EmailDeliveryError(
-      "Email delivery is not configured on the server. Set SMTP_USER and SMTP_PASS in server/.env.",
+      "Email delivery is not configured. Please contact support.",
       503
     );
   }
 
   if (!cachedTransporter) {
     cachedTransporter = nodemailer.createTransport({
+      connectionTimeout: 7000,
+      greetingTimeout: 5000,
+      socketTimeout: 10000,
+      dnsTimeout: 5000,
       host: env.SMTP_HOST,
       port: env.SMTP_PORT,
       secure: env.SMTP_SECURE,
@@ -101,8 +105,6 @@ export async function sendOtpEmail(params: {
   displayName?: string;
   code: string;
 }): Promise<void> {
-  const transporter = getTransporter();
-  const fromAddress = env.SMTP_FROM || `Breev <${env.SMTP_USER}>`;
   const greetingName = params.displayName ? `Hi ${params.displayName},` : "Hi,";
 
   const isRegister = params.purpose === "register";
@@ -126,27 +128,53 @@ export async function sendOtpEmail(params: {
     ? `${greetingName}\n\nYour Breev verification code is: ${params.code}\nThis code expires in 5 minutes.\n`
     : `${greetingName}\n\nYour Breev password reset code is: ${params.code}\nThis code expires in 5 minutes.\n`;
 
+  await deliver({ to: params.to, subject, text, html });
+}
+
+async function deliver(message: { to: string; subject: string; text: string; html?: string }) {
+  const useHttps = Boolean(env.RESEND_API_KEY);
   try {
-    await transporter.sendMail({
-      from: fromAddress,
-      to: params.to,
-      subject,
-      text,
-      html,
+    if (useHttps) {
+      if (!env.RESEND_FROM) {
+        throw new EmailDeliveryError("Email delivery is not configured. Please contact support.", 503);
+      }
+      const response = await fetch("https://api.resend.com/emails", {
+        method: "POST",
+        redirect: "error",
+        headers: {
+          Authorization: "Bearer " + env.RESEND_API_KEY,
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({ from: env.RESEND_FROM, ...message }),
+        signal: AbortSignal.timeout(12000),
+      });
+      if (!response.ok) {
+        console.error("Email provider rejected delivery", {provider: "resend", status: response.status});
+        throw new EmailDeliveryError("Email delivery failed. Please try again later.");
+      }
+      return;
+    }
+
+    const result = await getTransporter().sendMail({
+      from: env.SMTP_FROM || "Breev <" + env.SMTP_USER + ">",
+      ...message,
     });
+    if (!result.accepted?.length) throw new EmailDeliveryError("The email provider declined delivery.");
   } catch (err) {
-    console.error("Nodemailer send error:", err);
-    throw new EmailDeliveryError(
-      "Unable to send verification email right now. Check SMTP configuration and try again.",
-      502
-    );
+    if (err instanceof EmailDeliveryError) throw err;
+    const { code, name, responseCode } = err as NodeJS.ErrnoException & { responseCode?: number };
+    // Do not log message bodies, addresses, OTPs or credentials.
+    console.error("Email delivery failed", { provider: useHttps ? "resend" : "smtp", code, name, responseCode });
+    if (code === "ETIMEDOUT" || name === "TimeoutError") {
+      throw new EmailDeliveryError("The email service timed out. Please request a new code in a minute.", 504);
+    }
+    throw new EmailDeliveryError("The email service is unavailable. Please try again later.", 503);
   }
 }
 
 /** The review inbox receives a reference only. Request details stay in the authenticated queue. */
 export async function notifyPrivacyTeam(reference:string) {
-  await getTransporter().sendMail({
-    from:env.SMTP_FROM || `Breev <${env.SMTP_USER}>`,
+  await deliver({
     to:env.PRIVACY_EMAIL,
     subject:"New Breev privacy request",
     text:`A privacy request is awaiting review. Look up reference ${reference} in the privacy_requests queue.`,

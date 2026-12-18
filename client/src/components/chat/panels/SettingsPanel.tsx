@@ -464,10 +464,12 @@ export function SettingsPanel({
           {!isPreview && (
             <button
               type="button"
-              onClick={() => void resetDeviceKeys()}
+              onClick={() => {
+                if (e2eeStatus.state !== "missing_local_keys" || window.confirm("Switch incoming messages to this device? Older messages will stay on the original device.")) void resetDeviceKeys();
+              }}
               className="w-full rounded-xl border border-rose-200 bg-rose-50 py-2.5 text-[13px] font-medium text-rose-600 hover:bg-rose-100"
             >
-              Refresh Device Connection
+              {e2eeStatus.state === "missing_local_keys" ? "Switch new messages to this device" : "Refresh Device Connection"}
             </button>
           )}
         </div>

@@ -69,7 +69,7 @@ export function useCardResponses(message: DecryptedMessageItem, userId: string, 
     }
     const payload = { text:"", answer:{id,indexes} };
     if (visibility === "private") {
-      const {ciphertext, recipients} = await encryptMessageForMembers(payload, [senderId,userId]);
+      const {ciphertext, recipients} = await encryptMessageForMembers(payload, [senderId,userId], userId);
       const key = (member:string) => recipients.find(r => r.recipientId === member)?.wrappedKey;
       await refresh(JSON.stringify({ciphertext,authorKey:key(senderId),voterKey:key(userId)}));
     } else {

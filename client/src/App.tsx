@@ -1,3 +1,4 @@
+import { mobile, useMobileLaunch, Splash, Welcome } from "./components/MobileWelcome";
 import { lazy, Suspense, useEffect, useState } from "react";
 import { ActivityModal, type ReportPrefill } from "./components/ActivityModal";
 import { ForgotPasswordFlow } from "./components/auth/ForgotPasswordFlow";
@@ -25,6 +26,7 @@ const LandingPage = lazy(() => import("./components/landing/LandingPage"));
 function AppShell() {
   const { user, accessToken, isLoading, e2eeStatus, logout } = useAuth();
   const { route, navigate } = useAppRoute();
+  const launching = useMobileLaunch();
 
   const [devPreviewBundle, setDevPreviewBundle] =
     useState<DevPreviewBundle | null>(null);
@@ -127,6 +129,7 @@ function AppShell() {
     );
   }
 
+  if (mobile && (launching || isLoading)) return <Splash />;
   if (isLoading || isDevPreviewRequested) {
     return (
       <div className="flex min-h-screen flex-col items-center justify-center gap-3 bg-[#E6F1EB] text-sm text-[#203C39]">
@@ -157,7 +160,10 @@ function AppShell() {
   }
 
   if (!user || !accessToken) {
-    if (route === "/") return <LandingPage />;
+    if (route === "/" && !mobile) return <LandingPage />;
+    if (route === "/" && !localStorage.getItem("breev.welcomed")) {
+      return <Welcome enter={path => navigate(path, { replace: true })} />;
+    }
     if (route === "/auth/register") return <RegisterFlow onNavigate={navigate} />;
     if (route === "/auth/forgot-password") return <ForgotPasswordFlow onNavigate={navigate} />;
     return <LoginView onNavigate={navigate} />;

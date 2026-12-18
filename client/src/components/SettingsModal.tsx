@@ -1,3 +1,4 @@
+import { iconBytes } from "../lib/iconUpload";
 import { ChangeEvent, FormEvent, useEffect, useState } from "react";
 import { useAuth } from "../context/AuthContext";
 import {
@@ -156,7 +157,7 @@ export function SettingsModal({ onClose }: SettingsModalProps) {
     setError(null);
     setMessage(null);
     try {
-      const bytes = new Uint8Array(await file.arrayBuffer());
+      const bytes = await iconBytes(file);
       const digest = await crypto.subtle.digest("SHA-256", bytes);
       const uploaded = await uploadEncryptedMedia(bytes, toBase64(digest));
       const res = await updateProfileAvatar(uploaded.id);
