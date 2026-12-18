@@ -101,7 +101,7 @@ export function SafetyNumberModal({ onClose }: SafetyNumberModalProps) {
               <p className="text-xs text-amber-700">
                 This account already has an identity key on the server (
                 <span className="font-mono">{e2eeStatus.serverFingerprint}</span>
-                ), but the private keys are not on this browser.
+                ), but the private keys are not on this browser. New keys replace the active device for future messages and cannot unlock previous letters.
               </p>
               <button
                 type="button"

@@ -539,7 +539,7 @@ export function RegisterFlow({
         Already have an account?{" "}
         <button
           type="button"
-          onClick={() => onNavigate("/login")}
+          onClick={() => onNavigate("/auth/login")}
           className="auth-link"
         >
           Log in

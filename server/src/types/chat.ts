@@ -40,6 +40,7 @@ export interface EncryptedMessagePayload {
 }
 
 export interface ServerToClientEvents {
+  letters_changed: (from?: string) => void;
   new_message: (message: EncryptedMessagePayload) => void;
   message_updated: (payload: {
     conversationId: string;

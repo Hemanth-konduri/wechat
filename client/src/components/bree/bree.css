@@ -1,0 +1,318 @@
+.bree-room,
+.bree-letter {
+  font:
+    650 16px/1.5 "Nunito Variable",
+    sans-serif;
+  color: #224b45;
+}
+.bree-room {
+  height: 100dvh;
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  background:
+    url(/meadow.svg) center bottom/100% 26% no-repeat,
+    linear-gradient(150deg, #f4ebff, #fff5de 65%, #dff2eb);
+}
+.bree-room header,
+.ll .bree-letter header {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  background: #fffdf7dc;
+  padding: 12px 4%;
+  border-bottom: 1px solid #35584c16;
+}
+.bree-room header img {
+  width: 38px;
+}
+.bree-room strong,
+.ll .bree-letter header strong {
+  font-size: 21px;
+  font-weight: 930;
+  margin-right: auto;
+}
+.bree-room button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 10px 15px;
+  border-radius: 22px;
+  font-size: 14px;
+  font-weight: 800;
+  background: #fffdf9;
+  cursor: pointer;
+}
+.bree-room button:hover {
+  background: #ede4fb;
+}
+.bree-room button:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+.bree-room section {
+  overflow: auto;
+  padding: 24px max(18px, calc((100% - 780px) / 2));
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+.bree-welcome {
+  text-align: center;
+  margin: auto;
+}
+.bree-welcome img {
+  width: 108px;
+  margin: auto;
+}
+.bree-welcome h1 {
+  font-size: clamp(40px, 6vw, 70px);
+  font-weight: 950;
+  letter-spacing: -0.06em;
+}
+.bree-welcome p {
+  font-size: 21px;
+  color: #547169;
+}
+.bree-welcome > div {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  margin: 26px auto;
+  gap: 10px;
+  max-width: 550px;
+}
+.bree-welcome button {
+  border: 1px solid #466b5e20;
+  box-shadow: 0 3px #3347280c;
+}
+.bree-welcome button:last-child,
+.ll .bree-create,
+.ll-desk > header button.studio-bree:not(.ll-primary) {
+  background: #efe6ff;
+  color: #614691;
+}
+.ll .bree-create {
+  width: 100%;
+  flex: none;
+}
+.bree-room article {
+  display: flex;
+  gap: 10px;
+  align-items: start;
+  align-self: start;
+  background: #fffef9;
+  border-radius: 22px 22px 22px 5px;
+  padding: 16px 20px;
+  max-width: 94%;
+  box-shadow: 0 3px 12px #3d44340c;
+}
+.bree-room article svg {
+  flex: none;
+}
+.bree-room article div {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  min-width: 0;
+}
+.bree-room article.user {
+  align-self: end;
+  background: #226f65;
+  color: white;
+  border-radius: 22px 22px 5px 22px;
+}
+.bree-room article button {
+  padding: 5px;
+}
+.bree-room footer {
+  width: min(94%, 800px);
+  margin: 0 auto 18px;
+  background: #fffdf7;
+  border: 1px solid #365c401c;
+  box-shadow: 0 10px 40px #45614a1a;
+  border-radius: 26px;
+  padding: 14px 20px;
+}
+.bree-room footer > div {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+}
+.bree-room textarea {
+  flex: 1;
+  min-width: 0;
+  resize: none;
+  outline: none;
+  padding: 4px;
+}
+.bree-room footer:focus-within {
+  border-color: #7c70ab;
+}
+.bree-room footer button {
+  background: #246c60;
+  color: white;
+  padding: 12px;
+}
+.bree-room footer button:hover {
+  background: #16473f;
+}
+.bree-room small {
+  display: block;
+  margin-top: 8px;
+  color: #536963;
+  font-size: 12px;
+}
+.bree-room [role="alert"] {
+  color: #8d3428;
+}
+.ll dialog.bree-letter {
+  background: #fffcf6;
+  color: #224b45;
+  padding: 0;
+  width: min(960px, 96vw);
+  max-width: 96vw;
+  max-height: 94dvh;
+  margin: auto;
+  border: 0;
+  border-radius: 26px;
+  box-shadow: 0 16px 80px #21392a44;
+  text-align: left;
+}
+.bree-letter::backdrop {
+  background: #16353580;
+  backdrop-filter: blur(8px);
+}
+.ll .bree-letter header {
+  position: sticky;
+  top: 0;
+  background: #fffdf7;
+  z-index: 2;
+  color: #624e82;
+}
+.bree-columns {
+  display: grid;
+  grid-template-columns: 1.05fr 1fr;
+}
+.bree-proof {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: space-between;
+  padding: 16px;
+  gap: 16px;
+  background:
+    radial-gradient(#9985ae38 0.85px, transparent 1px) center/15px 15px,
+    linear-gradient(145deg, #ece4fa, #e3f2e5);
+}
+.bree-version {
+  display: flex;
+  align-items: center;
+  gap: 15px;
+  font-size: 13px;
+}
+.ll .bree-proof button {
+  background: #fffdf9;
+  min-height: 30px;
+  padding: 7px 11px;
+}
+.bree-page {
+  width: min(88%, 49dvh);
+  display: grid;
+  align-items: center;
+}
+.bree-brief {
+  display: flex;
+  flex-direction: column;
+  gap: 15px;
+  padding: clamp(20px, 3vw, 38px);
+  justify-content: center;
+  min-width: 0;
+}
+.ll .bree-brief h2 {
+  font-size: 29px;
+}
+.ll .bree-brief textarea {
+  background: white;
+  border: 1px solid #d2ded3;
+  resize: vertical;
+  padding: 13px;
+  border-radius: 12px;
+  font-weight: 650;
+  min-width: 0;
+  width: 100%;
+}
+.ll .bree-permission {
+  display: flex;
+  align-items: center;
+}
+.ll .bree-permission input[type="checkbox"] {
+  width: 18px;
+  height: 18px;
+  min-height: 0;
+}
+.ll .bree-brief [role="alert"] {
+  white-space: normal;
+}
+@media (max-width: 767px) {
+  .ll-desk header .studio-bree span {
+    display: none;
+  }
+  .ll-desk.ll-overlay > header button:not(.ll-primary) {
+    padding: 4px;
+    min-width: 25px;
+  }
+  .ll-desk.ll-overlay > header button.studio-to {
+    min-width: 0;
+  }
+  .bree-columns {
+    display: flex;
+    flex-direction: column;
+  }
+  .bree-page {
+    width: min(74vw, 33dvh);
+  }
+  .bree-proof {
+    gap: 8px;
+    padding: 10px;
+  }
+  .bree-brief {
+    gap: 10px;
+  }
+  .ll .bree-brief h2 {
+    font-size: 24px;
+  }
+  .bree-room header {
+    gap: 4px;
+    padding: 8px;
+  }
+  .bree-room header button {
+    padding: 8px;
+  }
+  .bree-room article {
+    padding: 12px;
+  }
+  .bree-welcome img {
+    width: 70px;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .bree-page,
+  .bree-room article,
+  .bree-welcome {
+    animation: bree-arrive 0.5s ease-out;
+  }
+  .bree-welcome img {
+    animation: bree-float 4s ease-in-out infinite alternate;
+  }
+}
+@keyframes bree-arrive {
+  from {
+    opacity: 0;
+    transform: translateY(14px) scale(0.96);
+  }
+}
+@keyframes bree-float {
+  to {
+    transform: translateY(-7px) rotate(9deg);
+  }
+}

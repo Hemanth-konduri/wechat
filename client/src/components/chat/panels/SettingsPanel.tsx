@@ -396,9 +396,9 @@ export function SettingsPanel({
                 disabled={!privacy || saving || isPreview} onChange={e=>void handleUpdatePrivacyField({analyticsEnabled:e.target.checked})}/>
             </label>
             <div className="grid gap-3 p-2 text-sm font-bold text-[#20665c]">
-              <a href="/privacy">Privacy Policy and cookies</a>
-              <a href="/terms">Terms and Conditions</a>
-              <a href="/data-request">Privacy requests and account deletion</a>
+              <a href="/legal/privacy">Privacy Policy and cookies</a>
+              <a href="/legal/terms">Terms and Conditions</a>
+              <a href="/legal/data-request">Privacy requests and account deletion</a>
             </div>
           </div>
         </div>
@@ -686,9 +686,9 @@ export function SettingsPanel({
                 protected on your device.
               </p>
               <div className="grid gap-1.5 border-t border-[#DCE6DF] pt-2.5 text-[13px] font-medium text-[#1A655C]">
-                <a href="/privacy" className="hover:underline">Privacy Policy and cookies</a>
-                <a href="/terms" className="hover:underline">Terms and Conditions</a>
-                <a href="/data-request" className="hover:underline">Privacy requests &amp; account deletion</a>
+                <a href="/legal/privacy" className="hover:underline">Privacy Policy and cookies</a>
+                <a href="/legal/terms" className="hover:underline">Terms and Conditions</a>
+                <a href="/legal/data-request" className="hover:underline">Privacy requests &amp; account deletion</a>
                 <a
                   href={`mailto:${import.meta.env.VITE_PRIVACY_EMAIL || "kondurihemanth62@gmail.com"}`}
                   className="hover:underline"

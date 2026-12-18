@@ -7,9 +7,9 @@ import { edition } from "./Consent";
 const operator=import.meta.env.VITE_LEGAL_OPERATOR || "Breev";
 const email=import.meta.env.VITE_PRIVACY_EMAIL || "kondurihemanth62@gmail.com";
 const pages={
-  "/privacy":"Privacy Policy",
-  "/terms":"Terms and Conditions",
-  "/data-request":"Privacy requests",
+  "/legal/privacy":"Privacy Policy",
+  "/legal/terms":"Terms and Conditions",
+  "/legal/data-request":"Privacy requests",
 };
 const kinds={
   delete:"Delete my account and personal data",
@@ -31,14 +31,15 @@ const kindHints: Record<Kind, string> = {
   nominate: "Ask about nominating another individual to exercise your privacy rights in the event of incapacity or death.",
 };
 function Contact(){
-  return <p>Contact the {operator} privacy &amp; grievance team through <a href="/data-request">Privacy requests</a>{email && <> or email <a href={"mailto:"+email}>{email}</a></>}. Never send passwords or verification codes in a message.</p>;
+  return <p>Contact the {operator} privacy &amp; grievance team through <a href="/legal/data-request">Privacy requests</a>{email && <> or email <a href={"mailto:"+email}>{email}</a></>}. Never send passwords or verification codes in a message.</p>;
 }
 function Policy(){
   return <>
     <p>This Privacy Policy explains how {operator} (“we”, “us”, “our”) collects, uses, stores, protects and shares personal data when you visit our website, create an account, sign in and communicate using our messaging service.</p>
+    <p><strong>Optional AI assistance.</strong> When you use Bree, our server forwards your prompt and up to eight recent Bree chat messages to Google Gemini. For letter drafting, we share the paper style and, only when you opt in, the current page’s text. These requests are outside end-to-end encrypted messaging. Avoid sensitive details. Leaving Bree chat clears the conversation from the interface. Google processes requests under its <a href="https://ai.google.dev/gemini-api/terms">Gemini API terms</a>.</p>
 
     <h2>1. Data controller and contact</h2>
-    <p>{operator} is the data fiduciary / controller responsible for your personal data under this policy. For privacy questions, rights requests or grievances, use <a href="/data-request">Privacy requests</a>{email && <> or write to <a href={"mailto:"+email}>{email}</a></>}.</p>
+    <p>{operator} is the data fiduciary / controller responsible for your personal data under this policy. For privacy questions, rights requests or grievances, use <a href="/legal/data-request">Privacy requests</a>{email && <> or write to <a href={"mailto:"+email}>{email}</a></>}.</p>
 
     <h2>2. Information we collect and why</h2>
     <ul>
@@ -46,11 +47,12 @@ function Policy(){
       <li><b>Security and consent records.</b> We process session tokens, device labels, hashed IP addresses, public encryption keys, access timestamps, failed sign-in counters and records of the Terms and Privacy Policy versions you accept to protect accounts against abuse and document your consent.</li>
       <li><b>Communication and community features.</b> Contact lists, group and channel membership, recipient identifiers, timestamps, delivery and read receipts, encrypted message payloads and encrypted media attachments are processed to deliver your chats. When you use Stories, Channels, reactions, polls, events or location sharing, we process the content and metadata needed to display those features to your chosen audience.</li>
       <li><b>Preferences and appearance.</b> We store settings such as visibility controls (Last Seen, Online Status, Profile Photo, About, Stories, Group Invites, Live Location), chat themes and resized wallpapers so your experience stays synced across devices.</li>
-      <li><b>Support, safety reports and privacy requests.</b> When you report abuse or submit a request via <a href="/data-request">Privacy requests</a>, we process the category, details you submit, account reference and our review response.</li>
+      <li><b>Support, safety reports and privacy requests.</b> When you report abuse or submit a request via <a href="/legal/data-request">Privacy requests</a>, we process the category, details you submit, account reference and our review response.</li>
     </ul>
 
     <h2>3. End-to-end encryption and local device storage</h2>
     <p>Personal messages and supported media are end-to-end encrypted between your devices and your recipients. Account metadata (such as usernames, timestamps, group membership and settings) is stored separately so the service can route messages and enforce your privacy controls.</p>
+    <p>Little Letters encrypts letter pages and attachments. We use envelope details, optional cities, delivery and opening times, secret questions and hashed answers to deliver and unlock letters. Your drafts are encrypted in this browser. Clearing site data also removes those drafts. Exported copies are outside the app’s protection.</p>
     <p>Your browser also stores local preferences and encryption keys. Clearing browser site data or switching devices without your keys may prevent you from decrypting older messages.</p>
 
     <h2>4. Cookies and optional activity analytics</h2>
@@ -70,10 +72,10 @@ function Policy(){
     <p>When you submit a deletion request, we verify your identity and review the request for scope and legal retention obligations. Limited security, audit, dispute-resolution or compliance records may be retained where required by law. Copies already held by other recipients or in encrypted backups may persist for a limited backup cycle.</p>
 
     <h2>7. Children’s privacy</h2>
-    <p>Our service is not intended for children who cannot legally consent to data processing under applicable law. Where verifiable parental or guardian consent is required in your jurisdiction, do not register without it. If you believe a child has provided personal data without required consent, please submit a request through <a href="/data-request">Privacy requests</a>.</p>
+    <p>Our service is not intended for children who cannot legally consent to data processing under applicable law. Where verifiable parental or guardian consent is required in your jurisdiction, do not register without it. If you believe a child has provided personal data without required consent, please submit a request through <a href="/legal/data-request">Privacy requests</a>.</p>
 
     <h2>8. Your rights and choices</h2>
-    <p>You can manage visibility, read receipts, typing indicators, blocked users and optional analytics directly in <b>Settings → Privacy</b>. Through <a href="/data-request">Privacy requests</a>, you may also request:</p>
+    <p>You can manage visibility, read receipts, typing indicators, blocked users and optional analytics directly in <b>Settings → Privacy</b>. Through <a href="/legal/data-request">Privacy requests</a>, you may also request:</p>
     <ul>
       <li><b>Access</b> to personal data and consent records we hold about you.</li>
       <li><b>Correction</b> or updating of inaccurate records.</li>
@@ -91,7 +93,7 @@ function Policy(){
 }
 function Terms(){
   return <>
-    <p>These Terms and Conditions (“Terms”) govern your access to and use of the messaging service provided by {operator}. Please read them together with our <a href="/privacy">Privacy Policy</a> before using the service.</p>
+    <p>These Terms and Conditions (“Terms”) govern your access to and use of the messaging service provided by {operator}. Please read them together with our <a href="/legal/privacy">Privacy Policy</a> before using the service.</p>
 
     <h2>1. Eligibility and your account</h2>
     <p>You must be legally able to enter into these Terms in your jurisdiction. Where parental or guardian consent is required by law, you may only use the service after obtaining verifiable consent.</p>
@@ -113,7 +115,7 @@ function Terms(){
 
     <h2>4. Service availability and account closure</h2>
     <p>We may update, modify or temporarily suspend features for maintenance, security or improvements. We may restrict or terminate access if an account violates these Terms, creates a security risk or is required to be restricted by law.</p>
-    <p>You should keep your own copies of important messages or files. You may stop using the service or <a href="/data-request">request account deletion</a> at any time. Nothing in these Terms limits non-waivable statutory rights you have under applicable law.</p>
+    <p>You should keep your own copies of important messages or files. You may stop using the service or <a href="/legal/data-request">request account deletion</a> at any time. Nothing in these Terms limits non-waivable statutory rights you have under applicable law.</p>
 
     <h2>5. Disclaimers and limitation of liability</h2>
     <p>To the fullest extent permitted by law, the service is provided on an “as is” and “as available” basis without warranties of uninterrupted availability or error-free operation. {operator} is not liable for indirect, incidental or consequential damages, or for loss of data caused by clearing local browser keys or third-party network failures.</p>
@@ -158,7 +160,7 @@ function Requests(){
   }
   return <>
     <p>Submit a request to the privacy team. Deletion is reviewed before any records are removed. Some records may need to be retained by law. Withdrawal of service consent may require account closure.</p>
-    <p>{user?<>Submitting for <b>@{user.username}</b>. Check the status of recent requests below.</>:<>Verify your account here without signing in or accepting new terms. <a href="/login?next=request">Sign in to see your request history.</a></>}</p>
+    <p>{user?<>Submitting for <b>@{user.username}</b>. Check the status of recent requests below.</>:<>Verify your account here without signing in or accepting new terms. <a href="/auth/login?next=%2Flegal%2Fdata-request">Sign in to see your request history.</a></>}</p>
     <form className="policy-form" onSubmit={submit}>
       <fieldset disabled={busy}>
         <label>Request type<select value={kind} onChange={e=>setKind(e.target.value as Kind)}>
@@ -168,7 +170,7 @@ function Requests(){
         <label>Details (optional)<textarea name="details" maxLength={1000} placeholder="Describe your request. Leave out passwords, codes and identity documents."/></label>
         {!user && <label>Username<input name="username" autoComplete="username" required maxLength={64}/></label>}
         <label>Current password<input type="password" required name="password" autoComplete="current-password" maxLength={256}/></label>
-        {!user && <a href="/forgot-password">Forgot password?</a>}
+        {!user && <a href="/auth/forgot-password">Forgot password?</a>}
         <div className="policy-checks"><label key={kind}><input type="checkbox" name="confirm" required/>I confirm this request for my account and understand it will be reviewed.</label></div>
         <button>{busy?"Submitting…":"Submit request"}</button>
       </fieldset>
@@ -189,13 +191,13 @@ export default function PrivacyPage({route}:{route:keyof typeof pages}){
     document.title=`${pages[route]} · ${operator}`;
   },[route]);
   return <main className="policy-page">
-    <header><a href="/"><img width="42" src="/sunny.svg" alt=""/>Breev</a><a href="/">{user?"Back to chats":"Back home"}</a></header>
+    <header><a href={user?"/app/chats":"/"}><img width="42" src="/sunny.svg" alt=""/>Breev</a><a href={user?"/app/chats":"/"}>{user?"Back to chats":"Back home"}</a></header>
     <article>
       <ShieldCheck size={40}/>
       <h1>{pages[route]}</h1>
-      {route!=="/data-request" && <small>Version {edition} · {operator}</small>}
+      {route!=="/legal/data-request" && <small>Version {edition} · {operator}</small>}
       <nav>{Object.entries(pages).map(([url,label])=><a key={url} href={url} aria-current={url===route?"page":undefined}>{label}</a>)}</nav>
-      {route==="/privacy"?<Policy/>:route==="/terms"?<Terms/>:<Requests/>}
+      {route==="/legal/privacy"?<Policy/>:route==="/legal/terms"?<Terms/>:<Requests/>}
     </article>
   </main>
 }

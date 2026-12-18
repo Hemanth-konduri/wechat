@@ -89,14 +89,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setE2eeStatus({ state: "syncing" });
 
     initializeOrSyncKeys(user.id)
-      .then(async (status) => {
-        if (!active) return;
-        if (status.state === "missing_local_keys") {
-          const rotated = await rotateDeviceKeys(user.id);
-          if (active) setE2eeStatus(rotated);
-          return;
-        }
-        setE2eeStatus(status);
+      .then((status) => {
+        // A new browser must not silently replace the keys used by sealed mail.
+        if (active) setE2eeStatus(status);
       })
       .catch((err) => {
         if (active) {

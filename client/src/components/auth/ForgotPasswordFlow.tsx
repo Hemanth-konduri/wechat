@@ -43,7 +43,7 @@ export function ForgotPasswordFlow({
   useEffect(() => {
     if (step !== 4) return;
     const timer = window.setTimeout(() => {
-      onNavigate("/login");
+      onNavigate("/auth/login");
     }, 1600);
     return () => window.clearTimeout(timer);
   }, [step, onNavigate]);
@@ -366,7 +366,7 @@ export function ForgotPasswordFlow({
           </div>
           <button
             type="button"
-            onClick={() => onNavigate("/login")}
+            onClick={() => onNavigate("/auth/login")}
             className="auth-primary"
           >
             Back to login
@@ -379,7 +379,7 @@ export function ForgotPasswordFlow({
           Remembered your password?{" "}
           <button
             type="button"
-            onClick={() => onNavigate("/login")}
+            onClick={() => onNavigate("/auth/login")}
             className="auth-link"
           >
             Log in

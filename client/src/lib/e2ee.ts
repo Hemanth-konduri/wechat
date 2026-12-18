@@ -162,9 +162,23 @@ async function generateAndPublishBundle(
   };
 }
 
-export async function initializeOrSyncKeys(
-  userId: string
-): Promise<E2EEStatusState> {
+// Keep key generation, IndexedDB writes and publication in the same critical
+// section. Otherwise a slower tab can publish a key the browser just replaced.
+const pendingSync = new Map<string, Promise<E2EEStatusState>>();
+async function withDeviceLock(userId: string, task: () => Promise<E2EEStatusState>): Promise<E2EEStatusState> {
+  return navigator.locks ? navigator.locks.request("breev-keys:" + userId, task) : task();
+}
+
+export function initializeOrSyncKeys(userId: string): Promise<E2EEStatusState> {
+  const pending = pendingSync.get(userId);
+  if (pending) return pending;
+  const sync = withDeviceLock(userId, () => syncKeys(userId))
+    .finally(() => pendingSync.delete(userId));
+  pendingSync.set(userId, sync);
+  return sync;
+}
+
+async function syncKeys(userId: string): Promise<E2EEStatusState> {
   const [serverStatus, localKeys] = await Promise.all([
     fetchKeyStatus(),
     getStoredKeys(userId),
@@ -272,7 +286,7 @@ export async function initializeOrSyncKeys(
 export async function rotateDeviceKeys(
   userId: string
 ): Promise<E2EEStatusState> {
-  return generateAndPublishBundle(userId, true);
+  return withDeviceLock(userId, () => generateAndPublishBundle(userId, true));
 }
 
 const messageKeyCache = new Map<string, CryptoKey>();

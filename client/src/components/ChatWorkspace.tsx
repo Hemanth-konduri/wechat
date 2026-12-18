@@ -1,3 +1,7 @@
+import { Bree } from "./bree/Bree";
+import { SafetyNumberModal } from "./SafetyNumberModal";
+import {lazy,startTransition,Suspense} from "react";
+import {useLetters} from "./letters/useLetters";
 import { ThemeProvider, ConversationSurface } from "./themes/ThemeProvider";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
@@ -78,6 +82,8 @@ import { StoryWorkspaceView } from "./chat/panels/StoryWorkspaceView";
 import { GroupInfoModal } from "./GroupInfoModal";
 import { RichMessageModal } from "./RichMessageModal";
 
+const Mailbox = lazy(()=>import("./letters/Mailbox"));
+
 export interface DevPreviewBundle {
   conversations: ConversationSummary[];
   contacts: ContactListItem[];
@@ -88,13 +94,15 @@ export interface DevPreviewBundle {
   attachments: SharedFileEntry[];
   sharedMedia: SharedMediaEntry[];
   initialConvId: string;
-  initialPanel: "contacts" | "info" | "channels" | "stories";
+  initialPanel: "letters" | "contacts" | "info" | "channels" | "stories";
 }
 
 interface ChatWorkspaceProps {
   currentUser: AuthUser;
   accessToken: string;
   e2eeStatus: E2EEStatusState;
+  activeSection?: NavigationSection;
+  onSectionChange?: (section: NavigationSection) => void;
   devPreview?: DevPreviewBundle | null;
   onOpenActivity: (prefill?: ReportPrefill) => void;
   onOpenKeys: () => void;
@@ -105,6 +113,8 @@ export function ChatWorkspace({
   currentUser,
   accessToken,
   e2eeStatus,
+  activeSection,
+  onSectionChange,
   devPreview = null,
   onOpenActivity,
   onOpenKeys,
@@ -156,8 +166,28 @@ export function ChatWorkspace({
   });
 
   const [activeNav, setActiveNav] = useState<NavigationSection>(
-    devPreview?.initialPanel === "stories" ? "stories" : devPreview?.initialPanel === "channels" ? "channels" : "chats"
+    devPreview?.initialPanel === "letters"
+      ? "letters"
+      : devPreview?.initialPanel === "stories"
+        ? "stories"
+        : devPreview?.initialPanel === "channels"
+          ? "channels"
+          : activeSection ?? "chats"
   );
+
+  useEffect(() => {
+    if (!isPreview && activeSection && activeSection !== activeNav) {
+      setActiveNav(activeSection);
+    }
+  }, [activeSection, isPreview]);
+  const people = useMemo(()=>{
+    const peers=conversations.flatMap(conv=>conv.type==="direct"&&conv.peer?[conv.peer]:[]);
+    return [...new Map([currentUser,...contacts,...peers].map(p=>[p.id,p])).values()];
+  },[currentUser,contacts,conversations]);
+  const mail=useLetters(currentUser,people,isPreview);
+  const [startWithBree, setStartWithBree] = useState(false);
+  const lettersActive=activeNav==="letters";
+  const [showDeviceSetup, setShowDeviceSetup] = useState(false);
   const [groupsInitialMode, setGroupsInitialMode] = useState<"list" | "create">(
     "list"
   );
@@ -1539,11 +1569,14 @@ export function ChatWorkspace({
     if (section !== "groups") {
       setGroupsInitialMode("list");
     }
-    if (section === "channels" || activeNav === "channels" || section === "stories" || activeNav === "stories") {
+    setStartWithBree(false);
+    if (section === "bree" || section === "letters" || lettersActive || section === "channels" || activeNav === "channels" || section === "stories" || activeNav === "stories") {
       setWorkspaceView({ type: "chat" });
       setInfoDrawerOpen(false);
     }
-    setActiveNav(section);
+    if (section === "letters") startTransition(() => setActiveNav(section));
+    else setActiveNav(section);
+    onSectionChange?.(section);
   };
 
   const activeTyping = activeConvId ? typingByConv[activeConvId] || [] : [];
@@ -1562,6 +1595,7 @@ export function ChatWorkspace({
       currentUserAvatarUrl={avatarMap[currentUser.id]}
       isSocketConnected={isSocketConnected}
       activeNav={activeNav}
+      letterCount={mail.unread}
       totalUnreadCount={totalUnreadCount}
       hasUnseenStories={hasUnseenStories}
       contactStories={railContactStories}
@@ -1810,6 +1844,11 @@ export function ChatWorkspace({
             />
           </div>
 
+          {!isPreview && e2eeStatus.state === "missing_local_keys" && (
+            <button className="mx-4 mb-2 rounded-xl bg-amber-50 p-3 text-sm text-amber-900" onClick={() => setShowDeviceSetup(true)}>
+              This browser lacks your encryption keys. Use your original browser for older letters or set up this device for new messages.
+            </button>
+          )}
           <MessageComposer
             composerText={composerText}
             selectedFiles={selectedFiles}
@@ -1885,18 +1924,29 @@ export function ChatWorkspace({
       <ThemeProvider key={currentUser.id} userId={currentUser.id} demo={isPreview}
         chatId={activeConversation?.id} chatName={activeConversation ? getConversationTitle(activeConversation) : ""}
         share={theme => sendRichMessage("text",{ text:"Chat theme · "+theme.name,themeInvite:theme })}>
+      <Suspense fallback={<div className="p-6">Opening the post office…</div>}>
+      {activeNav==="bree" ? <Bree preview={isPreview} back={()=>handleSelectSection("chats")} letters={()=>{handleSelectSection("letters");setStartWithBree(true)}}/> : lettersActive ? (
+        <div className="letter-world">
+          <Mailbox startWithBree={startWithBree} state={mail} leave={() => handleSelectSection("chats")} />
+        </div>
+      ) : (
       <ChatLayout
         leftRail={leftRail}
         dynamicPanel={dynamicPanel}
         chatWorkspace={chatWorkspace}
+        letterCount={mail.unread}
         showMobileBottomNav={!hasMainWorkspaceTarget}
         activeNav={activeNav}
         totalUnreadCount={totalUnreadCount}
         hasUnseenStories={hasUnseenStories}
         onSelectSection={handleSelectSection}
       />
+      )}
+      </Suspense>
 
+      {mail.notification&&<button role="status" className="letter-notification" onClick={()=>{handleSelectSection("letters");mail.toast("")}}>{mail.notification}</button>}
       </ThemeProvider>
+      {showDeviceSetup && <SafetyNumberModal onClose={() => setShowDeviceSetup(false)} />}
       {showGroupInfo && activeConversation && (
         <GroupInfoModal
           conversation={activeConversation}

@@ -1,0 +1,299 @@
+.ll .press-picker {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+.ll .press-picker button {
+  min-width: 0;
+  padding: 11px;
+  background: #f2efe5;
+  border-radius: 6px;
+  aspect-ratio: 1;
+}
+.ll .press-picker.stamps button {
+  aspect-ratio: 0.83;
+}
+.ll .press-picker button:enabled:is(:hover, [aria-pressed="true"]) {
+  background: #dceae2;
+  box-shadow: inset 0 0 0 2px #408676;
+}
+.ll .press-picker button:disabled {
+  filter: grayscale(1);
+}
+.ll .ll-album b,
+.ll .ll-postage {
+  background: none;
+  outline: 0;
+  box-shadow: none;
+  display: block;
+}
+.ll .ll-album b {
+  width: 76px;
+  height: auto;
+}
+.ll .ll-album small svg {
+  display: inline;
+  margin-right: 3px;
+}
+.ll .ll-postage {
+  height: auto;
+}
+.press-stamp {
+  width: 100%;
+  display: block;
+  container-type: inline-size;
+  aspect-ratio: 4/5;
+  background: #fffced;
+  position: relative;
+  mask:
+    linear-gradient(black 0 0) center / 92% 94% no-repeat,
+    radial-gradient(circle at top, transparent 28%, black 31%) top / 10% 4% repeat-x,
+    radial-gradient(circle at bottom, transparent 28%, black 31%) bottom / 10% 4% repeat-x,
+    radial-gradient(circle at left, transparent 28%, black 31%) left / 5% 8.333% repeat-y,
+    radial-gradient(circle at right, transparent 28%, black 31%) right / 5% 8.333% repeat-y;
+  --print: #2c6555;
+}
+.press-frame {
+  position: absolute;
+  inset: 7%;
+  display: block;
+  background: #f3eedb;
+  border: 3cqw double var(--print);
+  overflow: hidden;
+  color: var(--print);
+  font-family: Georgia, serif;
+}
+.press-frame img {
+  width: 100%;
+  height: 87%;
+  object-fit: cover;
+  mix-blend-mode: multiply;
+}
+.press-value {
+  position: absolute;
+  left: 0;
+  top: 0;
+  padding: 2cqw 4cqw;
+  background: var(--print);
+  color: #fffbdf;
+  font: bold 15cqw/1 Georgia;
+}
+.press-caption {
+  position: absolute;
+  inset: auto 0 0;
+  background: var(--print);
+  color: #fff9e7;
+  letter-spacing: 0.07em;
+  font: bold 9cqw/1.8 Georgia;
+  text-align: center;
+}
+.edition-1 {
+  --print: #934334;
+  background: #f9edce;
+}
+.edition-1 .press-frame img {
+  filter: sepia(0.55);
+  transform: scale(1.35);
+}
+.edition-1 .press-value {
+  left: auto;
+  right: 0;
+}
+.edition-2 {
+  --print: #37497b;
+  background: #e6c076;
+}
+.edition-2 .press-frame img {
+  border-radius: 50%;
+  border: 3cqw double #b6883c;
+  object-position: top;
+}
+.edition-2 .press-value {
+  border-radius: 50%;
+  top: 62%;
+  left: 60%;
+  width: 34%;
+  line-height: 1.5;
+}
+.ll .ll-seal {
+  box-shadow:
+    0 0.8cqw 1cqw #54281c57,
+    inset 0.5cqw 0.6cqw 0.7cqw #fff5,
+    inset -0.6cqw -0.9cqw 0.6cqw #44140f60;
+}
+.ll-seal b .press-relief {
+  width: 67%;
+  height: 67%;
+  color: #ffedc0;
+  filter: drop-shadow(0 0.5cqw 0.2cqw #49181298);
+}
+.ll .ll-icons .press-relief {
+  width: 21px;
+  height: 21px;
+}
+.press-cutting,
+.press-supply,
+.press-motif {
+  display: block;
+  position: relative;
+  width: 100%;
+  aspect-ratio: 1;
+  container-type: inline-size;
+  filter: drop-shadow(0 0.035em 0.03em #3a281b44);
+}
+.press-cutting img,
+.press-motif img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.press-cutting img {
+  clip-path: polygon(
+    0 3%,
+    19% 5%,
+    33% 2%,
+    56% 4%,
+    79% 1%,
+    98% 4%,
+    100% 39%,
+    98% 68%,
+    99% 96%,
+    80% 98%,
+    61% 96%,
+    39% 100%,
+    10% 97%,
+    1% 99%,
+    2% 60%
+  );
+}
+.press-cutting::after {
+  content: "";
+  position: absolute;
+  width: 48%;
+  height: 16%;
+  top: -5%;
+  left: 25%;
+  rotate: -6deg;
+  background: repeating-linear-gradient(94deg, #f6daa788 0 2px, #edcc93a8 2px 3px);
+  box-shadow: 0 1px 1px #58331617;
+}
+.press-motif {
+  width: 1em;
+  border-radius: 50%;
+  overflow: hidden;
+  border: 0.05em double #b69560;
+}
+.ll-papers .press-motif {
+  width: 36px;
+}
+.ll-page .ll-decoration i:has(.press-motif) {
+  opacity: 0.94;
+  line-height: 1;
+}
+.ll-page .ll-decoration i:nth-child(n + 3):has(.press-motif) {
+  display: none;
+}
+.press-supply {
+  display: grid;
+  place-items: center;
+  filter: drop-shadow(0 2px 2px #3b281c30);
+}
+.press-supply span {
+  width: 100%;
+  display: block;
+  text-align: center;
+  padding: 6cqw 0;
+  font: bold 15cqw/1.25 Georgia;
+  letter-spacing: 0.04em;
+  background: #e8be83;
+  color: #533c28;
+  border: 4cqw double;
+  outline: 2cqw solid #e8be83;
+}
+.press-supply span small {
+  display: block;
+  color: inherit;
+  font: 700 9cqw/1.6 monospace;
+}
+.supply-1 span {
+  background: #d38b74;
+  outline-color: #d38b74;
+}
+.supply-0 span,
+.supply-1 span {
+  mask: radial-gradient(circle at left center, transparent 6%, black 7%);
+}
+.supply-2 span {
+  background: #2d628a;
+  color: #fffaeb;
+  outline: 1cqw solid #2d628a;
+  font: bold 12cqw/1.1 Arial;
+}
+.supply-3::before,
+.supply-4::before,
+.supply-5::before {
+  content: "";
+  width: 100%;
+  height: 35%;
+  rotate: -8deg;
+  opacity: 0.88;
+  clip-path: polygon(0 0, 100% 0, 96% 18%, 100% 47%, 97% 76%, 100% 100%, 0 100%, 4% 70%, 0 46%, 3% 18%);
+  background:
+    repeating-linear-gradient(#ac6c5566 0 8cqw, transparent 8cqw 16cqw),
+    repeating-linear-gradient(90deg, #ac6c5566 0 8cqw, #fff0db 8cqw 16cqw);
+}
+.supply-4::before {
+  background: radial-gradient(#fff7dd 22%, transparent 25%) 0 0/12cqw 12cqw #d08c85;
+}
+.supply-5::before {
+  background: repeating-linear-gradient(55deg, #749576 0 6cqw, #bdd1ae 6cqw 9cqw);
+}
+.supply-6,
+.supply-7 {
+  rotate: 22deg;
+  --clip: #c59952;
+}
+.supply-7 {
+  --clip: #bb7055;
+}
+.supply-6::before,
+.supply-6::after,
+.supply-7::before,
+.supply-7::after {
+  content: "";
+  position: absolute;
+  width: 37%;
+  height: 93%;
+  border: 4cqw solid var(--clip);
+  border-radius: 25cqw;
+  box-shadow:
+    inset 1px 1px 1px #6e4b31,
+    1px 1px 1px #67452a,
+    inset -1px -1px white;
+}
+.supply-6::after,
+.supply-7::after {
+  width: 21%;
+  height: 63%;
+  border-bottom: none;
+  border-radius: 12cqw 12cqw 0 0;
+}
+.supply-8 span,
+.supply-9 span {
+  background: #faf0d9;
+  outline-color: #faf0d9;
+  color: #78513c;
+  font-size: 12cqw;
+}
+.supply-9 span {
+  border: 2cqw solid #866347;
+}
+
+.ll-piece.sticker .press-cutting img {
+  max-height: none;
+  object-fit: cover;
+}
+.ll-piece.sticker .press-cutting {
+  filter: drop-shadow(0 2px 2px #533b2430);
+}

@@ -1,0 +1,69 @@
+.ll-sending .ll-veil {
+  background:
+    url("/meadow.svg") center bottom / 100% 32% no-repeat,
+    linear-gradient(155deg, #def4e9, #fff4dc);
+}
+.ll-ritual.ll-sending .ll-env {
+  width: min(82vw, 59dvh, 490px);
+}
+.ll-sending .ll-fold {
+  position: absolute;
+  top: 5%;
+  left: 5%;
+  width: 90%;
+  aspect-ratio: 3 / 2;
+  text-align: left;
+  perspective: 1250px;
+  z-index: 2;
+}
+.ll-fold-top,
+.ll-hinge,
+.ll-fold-bottom,
+.ll-fold-reverse {
+  position: absolute;
+  inset: 0;
+}
+.ll-fold-top,
+.ll-fold-bottom,
+.ll-fold-reverse {
+  overflow: hidden;
+  backface-visibility: hidden;
+  box-shadow: 0 12px 30px #6f4d2524;
+}
+.ll-fold-top {
+  border-radius: 5px 5px 0 0;
+}
+.ll-hinge {
+  top: 100%;
+  height: 100%;
+  transform-origin: top center;
+  transform-style: preserve-3d;
+}
+.ll-fold-bottom,
+.ll-fold-reverse {
+  border-radius: 0 0 5px 5px;
+}
+.ll-fold-bottom .ll-page {
+  transform: translateY(-50%);
+}
+.ll-fold-reverse {
+  transform: rotateX(180deg);
+  background-image: linear-gradient(#60432b14, transparent 9%, #fff2);
+  display: grid;
+  place-items: center;
+  font-size: 10cqw;
+}
+.ll-glint {
+  position: absolute;
+  top: 54%;
+  left: 50%;
+  translate: -50% -50%;
+  color: #efab33;
+  font-size: clamp(18px, 4vmin, 36px);
+  text-shadow: 0 0 10px #fff8c7;
+  pointer-events: none;
+}
+.ll-glint:nth-child(odd) {
+  color: #ef876e;
+  font-size: 18px;
+}

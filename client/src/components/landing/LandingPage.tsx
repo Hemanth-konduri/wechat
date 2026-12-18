@@ -11,10 +11,11 @@ import { Meadow } from "./Meadow";
 import "../themes/themes.css";
 import "./landing.css";
 import "./transitions.css";
+import { animateLetters, LettersShowcase } from "./LettersShowcase";
 
 gsap.registerPlugin(ScrollTrigger);
 
-const links = ["Features", "Themes", "Stories", "Channels", "Privacy", "FAQ"];
+const links = ["Features", "Themes", "Stories", "Channels", "Letters", "Privacy", "FAQ"];
 function Brand(){
   return <a className="lp-logo" href="#home"><img width="44" height="44" src="/sunny.svg" alt=""/>Breev</a>;
 }
@@ -26,8 +27,8 @@ function Header(){
       {links.map(label=><a key={label} href={"#"+label.toLowerCase()} onClick={()=>setOpen(false)}>{label}</a>)}
     </nav>
     <div className="lp-actions">
-      <a href="/login">Log in</a>
-      <a className="lp-button" href="/register">Create account</a>
+      <a href="/auth/login">Log in</a>
+      <a className="lp-button" href="/auth/register">Create account</a>
       <button aria-label={open?"Close menu":"Open menu"} aria-expanded={open} aria-controls="lp-links" onClick={()=>setOpen(!open)}>{open?<X/>:<Menu/>}</button>
     </div>
   </header>
@@ -114,6 +115,7 @@ export default function LandingPage(){
       const tick=(time:number)=>lenis.raf(time*1000);
       lenis.on("scroll",ScrollTrigger.update);
       gsap.ticker.add(tick);
+      animateLetters();
       gsap.timeline({defaults:{ease:"power3.out"}})
         .from(".lp-title-line",{yPercent:95,opacity:0,duration:.8,stagger:.12})
         .from(".lp-intro > p,.lp-start",{y:20,opacity:0,duration:.6,stagger:.09},.38)
@@ -145,6 +147,16 @@ export default function LandingPage(){
       });
       return ()=>{gsap.ticker.remove(tick);lenis.destroy()};
     },root);
+    // The landing page is lazy-loaded, so the browser can miss the initial anchor.
+    const target = window.location.hash.slice(1);
+    if (links.some(label => label.toLowerCase() === target)) {
+      const section = document.getElementById(target);
+      void document.fonts.ready.then(() => {
+        if (section?.isConnected && window.location.hash === "#" + target && !window.scrollY) {
+          section.scrollIntoView({ behavior: "instant" });
+        }
+      });
+    }
     return ()=>media.revert();
   },[]);
   return <div className="landing" ref={root} id="home">
@@ -158,7 +170,7 @@ export default function LandingPage(){
             <span><span className="lp-title-line">a little closer.<svg aria-hidden="true" className="lp-line" viewBox="0 0 300 24" fill="#ffbf59"><path d="M4 16Q135-11 293 13Q305 16 295 20Q145 7 8 24Q-3 24 4 16"/></svg></span></span>
           </h1>
           <p>Chat, share stories, and make plans with the people who make your day.</p>
-          <div className="lp-start"><a className="lp-button" href="/register">Create account <ArrowRight size={21}/></a><a href="/login">Log in</a></div>
+          <div className="lp-start"><a className="lp-button" href="/auth/register">Create account <ArrowRight size={21}/></a><a href="/auth/login">Log in</a></div>
         </div>
         <a className="lp-scroll" href="#features" aria-label="Scroll to features"><ArrowDown/></a>
       </section>
@@ -168,11 +180,12 @@ export default function LandingPage(){
         <Stories/>
         <Channels/>
       </div>
+      <LettersShowcase/>
       <section className="lp-block lp-private" id="privacy">
         <div className="lp-lock"><LockKeyhole size={42}/></div>
         <h2>Between <em>you and them.</em></h2>
         <p>Personal messages are end-to-end encrypted. For extra peace of mind, compare safety numbers with a friend to verify your connection.</p>
-        <nav className="policy-links" aria-label="Your data"><a href="/privacy">Privacy Policy</a><a href="/terms">Terms and Conditions</a></nav>
+        <nav className="policy-links" aria-label="Your data"><a href="/legal/privacy">Privacy Policy</a><a href="/legal/terms">Terms and Conditions</a></nav>
       </section>
       <section className="lp-block lp-faq" id="faq">
         <h2>Good to <em>know.</em></h2>
@@ -183,9 +196,9 @@ export default function LandingPage(){
       <section className="lp-block lp-final">
         <img alt="" width="84" src="/sunny.svg"/>
         <h2>Start with a hello.</h2>
-        <a className="lp-button" href="/register">Create account <ArrowRight size={21}/></a>
+        <a className="lp-button" href="/auth/register">Create account <ArrowRight size={21}/></a>
       </section>
     </main>
-    <footer><Brand/><a href="/privacy">Privacy</a><a href="/terms">Terms</a><a href="/login">Log in</a><a href="#home">Back to top <ArrowUp size={16}/></a></footer>
+    <footer><Brand/><a href="/legal/privacy">Privacy</a><a href="/legal/terms">Terms</a><a href="/auth/login">Log in</a><a href="#home">Back to top <ArrowUp size={16}/></a></footer>
   </div>
 }

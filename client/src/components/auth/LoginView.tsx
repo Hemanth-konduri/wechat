@@ -80,7 +80,7 @@ export function LoginView({ onNavigate }: LoginViewProps) {
         <div>
           <div className="auth-label-row">
             <label htmlFor="login-password">Password</label>
-            <button type="button" onClick={() => onNavigate("/forgot-password")}>
+            <button type="button" onClick={() => onNavigate("/auth/forgot-password")}>
               Forgot password?
             </button>
           </div>
@@ -115,7 +115,7 @@ export function LoginView({ onNavigate }: LoginViewProps) {
         Don&apos;t have an account?{" "}
         <button
           type="button"
-          onClick={() => onNavigate("/register")}
+          onClick={() => onNavigate("/auth/register")}
           className="auth-link"
         >
           Create account

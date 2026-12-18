@@ -1,3 +1,4 @@
+import { startPostOffice } from "./services/postOffice";
 import dns from "dns";
 import http from "http";
 
@@ -32,6 +33,7 @@ const io = new Server<
 
 registerChatHandlers(io);
 startCleanupJobs();
+startPostOffice();
 
 httpServer.listen(env.PORT, () => {
   console.log(`Server running on http://localhost:${env.PORT}`);

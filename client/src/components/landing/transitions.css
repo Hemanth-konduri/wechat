@@ -47,7 +47,7 @@
 .lp-snapshot b {position:absolute;bottom:12%;padding:4px 13px;border-radius:8px;background:white;font-size:clamp(15px,1.65vw,23px);font-weight:950;rotate:-5deg}
 .lp-snapshot svg {position:absolute;inset:0;width:100%;height:100%}
 .lp-sun-sticker {position:absolute;width:28%;top:4%;right:3%;rotate:12deg;filter:drop-shadow(0 3px 0 #fff9)}
-.lp-broadcast>img {width:min(87%,365px)}
+.lp-broadcast>img {width:min(87%,365px);aspect-ratio:320/244}
 .lp-update {width:min(100%,380px);padding:23px 26px;background:#fffef9;border-radius:28px;box-shadow:0 16px 44px #21534518;transform:rotate(-3deg);text-align:left;margin-top:-23px}
 .lp-update strong {display:flex;align-items:center;gap:10px;color:var(--pine);font-size:21px;font-weight:900}
 .lp-update strong svg:last-child {margin-left:auto}

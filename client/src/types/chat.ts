@@ -1,6 +1,7 @@
 import type { EncryptedMessageItem } from "./messaging";
 
 export interface ServerToClientEvents {
+  letters_changed: (from?: string) => void;
   new_message: (message: EncryptedMessageItem) => void;
   message_updated: (payload: {
     conversationId: string;

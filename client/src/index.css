@@ -282,3 +282,9 @@
     animation: none;
   }
 }
+
+.mobile-navigation>button {padding-inline:1px;min-width:0;font-size:clamp(9px,2.45vw,11px)}
+.letter-notification {position:fixed;left:50%;bottom:85px;transform:translateX(-50%);z-index:190;background:#194d46;color:white;padding:14px 24px;border-radius:25px;box-shadow:0 10px 32px #16353025;font-family:"Nunito Variable",sans-serif;cursor:pointer}
+@media(prefers-reduced-motion:no-preference){.mail-flag {animation:mail-alert .65s ease 2}.mail-flag path:last-child{animation:mail-pop .65s ease 2}}
+@keyframes mail-alert {25%{rotate:12deg}75%{rotate:-9deg}}
+@keyframes mail-pop {50%{translate:0 -3px}}

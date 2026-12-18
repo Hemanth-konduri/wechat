@@ -1,4 +1,5 @@
 import {
+  Mailbox, Sparkles,
   Orbit,
   MessageCircleMore,
   Radio,
@@ -15,6 +16,8 @@ export type NavigationSection =
   | "contacts"
   | "groups"
   | "channels"
+  | "letters"
+  | "bree"
   | "stories"
   | "settings"
   | "profile"
@@ -34,6 +37,7 @@ interface NavigationRailProps {
   isSocketConnected: boolean;
   activeNav: NavigationSection;
   totalUnreadCount: number;
+  letterCount: number;
   hasUnseenStories: boolean;
   contactStories?: RailContactStory[];
   activeStoryAuthorId?: string | null;
@@ -93,6 +97,7 @@ export function NavigationRail({
   isSocketConnected,
   activeNav,
   totalUnreadCount,
+  letterCount,
   hasUnseenStories,
   contactStories = [],
   activeStoryAuthorId = null,
@@ -156,6 +161,12 @@ export function NavigationRail({
           onClick={() => onSelectNav("stories")}
         >
           <Orbit className="h-[22px] w-[22px]" strokeWidth={1.85} />
+        </RailTooltipButton>
+        <RailTooltipButton label="Bree" active={activeNav==="bree"} onClick={()=>onSelectNav("bree")}>
+          <Sparkles size={21} className="text-[#8a65ad]" />
+        </RailTooltipButton>
+        <RailTooltipButton label="Little Letters" active={activeNav==="letters"} badgeCount={letterCount} onClick={()=>onSelectNav("letters")}>
+          <Mailbox className={letterCount?"mail-flag":""} size={22}/>
         </RailTooltipButton>
       </div>
 

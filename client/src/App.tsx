@@ -6,7 +6,15 @@ import { RegisterFlow } from "./components/auth/RegisterFlow";
 import type { DevPreviewBundle } from "./components/ChatWorkspace";
 import { SafetyNumberModal } from "./components/SafetyNumberModal";
 import { AuthProvider, useAuth } from "./context/AuthContext";
-import { useAppRoute } from "./hooks/useAppRoute";
+import {
+  getSafeNextRoute,
+  isAuthRoute,
+  isLegalRoute,
+  isProtectedRoute,
+  routeToSection,
+  sectionToRoute,
+  useAppRoute,
+} from "./hooks/useAppRoute";
 import { fetchSettings, sendAnalyticsHeartbeat } from "./lib/api";
 import { socket } from "./lib/socket";
 
@@ -44,7 +52,7 @@ function AppShell() {
         attachments: mod.PREVIEW_ATTACHMENTS,
         sharedMedia: mod.PREVIEW_SHARED_MEDIA,
         initialConvId: "conv-party-group",
-        initialPanel: panelParam === "stories" ? "stories" : panelParam === "channels" ? "channels" : panelParam === "contacts" ? "contacts" : "info",
+        initialPanel: panelParam === "letters" ? "letters" : panelParam === "stories" ? "stories" : panelParam === "channels" ? "channels" : panelParam === "contacts" ? "contacts" : "info",
       });
     });
   }, [isDevPreviewRequested]);
@@ -54,15 +62,22 @@ function AppShell() {
     null
   );
   const [showKeys, setShowKeys] = useState(false);
-  const legal = route === "/privacy" || route === "/terms" || route === "/data-request";
+  const legal = isLegalRoute(route);
   const isAuthenticated = Boolean(user && accessToken);
 
   useEffect(() => {
     if (isLoading || isDevPreviewRequested) return;
-    if (isAuthenticated && !legal && route !== "/") {
-      navigate(new URLSearchParams(location.search).get("next")==="request" ? "/data-request" : "/", { replace: true });
+    if (isAuthenticated && (route === "/" || isAuthRoute(route))) {
+      navigate(getSafeNextRoute(window.location.search), { replace: true });
+      return;
     }
-  }, [isLoading, isAuthenticated, isDevPreviewRequested, route, navigate, legal]);
+    if (!isAuthenticated && isProtectedRoute(route)) {
+      navigate("/auth/login", {
+        replace: true,
+        search: `?next=${encodeURIComponent(route)}`,
+      });
+    }
+  }, [isLoading, isAuthenticated, isDevPreviewRequested, route, navigate]);
 
   useEffect(() => {
     if (!user || !accessToken || isDevPreviewRequested) return;
@@ -107,7 +122,7 @@ function AppShell() {
           setShowActivity(true);
         }}
         onOpenKeys={() => setShowKeys(true)}
-        onLogout={() => navigate("/login", { replace: true })}
+        onLogout={() => navigate("/auth/login", { replace: true })}
       />
     );
   }
@@ -121,19 +136,37 @@ function AppShell() {
     );
   }
 
-  if (legal) return <PrivacyPage route={route}/>;
+  if (legal) return <PrivacyPage route={route} />;
+
+  if (route === "/not-found") {
+    return (
+      <main className="flex min-h-screen flex-col items-center justify-center gap-4 bg-[#FAF7F0] px-6 text-center text-[#203C39]">
+        <h1 className="text-3xl font-extrabold">Page not found</h1>
+        <p className="max-w-sm text-sm text-[#59736C]">
+          The page you tried to open doesn&apos;t exist or has moved.
+        </p>
+        <button
+          type="button"
+          onClick={() => navigate(isAuthenticated ? "/app/chats" : "/", { replace: true })}
+          className="rounded-full bg-[#236F65] px-5 py-2.5 text-sm font-semibold text-white hover:bg-[#1A564E]"
+        >
+          {isAuthenticated ? "Back to chats" : "Back home"}
+        </button>
+      </main>
+    );
+  }
 
   if (!user || !accessToken) {
     if (route === "/") return <LandingPage />;
-    if (route === "/register") return <RegisterFlow onNavigate={navigate} />;
-    if (route === "/forgot-password") return <ForgotPasswordFlow onNavigate={navigate} />;
+    if (route === "/auth/register") return <RegisterFlow onNavigate={navigate} />;
+    if (route === "/auth/forgot-password") return <ForgotPasswordFlow onNavigate={navigate} />;
     return <LoginView onNavigate={navigate} />;
   }
 
   const handleLogout = async () => {
     socket.disconnect();
     await logout();
-    navigate("/login", { replace: true });
+    navigate("/auth/login", { replace: true });
   };
 
   return (
@@ -142,6 +175,8 @@ function AppShell() {
         currentUser={user}
         accessToken={accessToken}
         e2eeStatus={e2eeStatus}
+        activeSection={routeToSection(route)}
+        onSectionChange={(section) => navigate(sectionToRoute(section))}
         onOpenActivity={(prefill) => {
           setReportPrefill(prefill ?? null);
           setShowActivity(true);

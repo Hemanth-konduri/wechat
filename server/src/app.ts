@@ -1,3 +1,5 @@
+import breeRouter from "./routes/bree";
+import lettersRouter from "./routes/letters";
 import cookieParser from "cookie-parser";
 import cors from "cors";
 import express from "express";
@@ -35,6 +37,8 @@ export function createApp() {
   // Each story carries a separate encrypted key for every viewer.
   app.use("/api/stories", express.json({ limit: "5mb" }));
   app.use("/api/settings/chat-themes", express.json({ limit: "3mb" }));
+  app.use("/api/letters", lettersRouter);
+  app.use("/api/bree", express.json({limit:"64kb"}), breeRouter);
   app.use(express.json());
   app.use(cookieParser());
 

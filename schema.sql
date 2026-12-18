@@ -455,3 +455,33 @@ CREATE TABLE IF NOT EXISTS privacy_requests (
 CREATE UNIQUE INDEX IF NOT EXISTS privacy_one_open
   ON privacy_requests(user_id,kind) WHERE status IN ('pending','reviewing');
 CREATE INDEX IF NOT EXISTS analytics_choice_by_user ON audit_log(user_id, id DESC) WHERE event='analytics_choice';
+
+-- Little Letters
+CREATE TABLE IF NOT EXISTS little_letters (
+ id uuid PRIMARY KEY,
+ sender uuid NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+ recipient uuid NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+ parent uuid REFERENCES little_letters(id) ON DELETE SET NULL,
+ created timestamptz NOT NULL DEFAULT now(), arrive timestamptz NOT NULL,
+ unlock timestamptz NOT NULL, delivered timestamptz, opened timestamptz,
+ cancelled boolean NOT NULL DEFAULT false, receipt boolean NOT NULL DEFAULT false,
+ cover jsonb NOT NULL, body text NOT NULL, sender_key text NOT NULL, recipient_key text NOT NULL,
+ answer text, failures integer DEFAULT 0, retry_at timestamptz, reaction text,
+ CHECK (unlock >= arrive)
+);
+CREATE INDEX IF NOT EXISTS letters_out ON little_letters(sender, created DESC);
+CREATE INDEX IF NOT EXISTS letters_in ON little_letters(recipient, arrive DESC);
+CREATE INDEX IF NOT EXISTS letters_due ON little_letters(arrive) WHERE delivered IS NULL AND NOT cancelled;
+CREATE TABLE IF NOT EXISTS letter_attachments (
+ letter_id uuid REFERENCES little_letters(id) ON DELETE CASCADE,
+ position integer, payload bytea NOT NULL, PRIMARY KEY(letter_id,position)
+);
+CREATE TABLE IF NOT EXISTS letter_keepsakes (
+ letter_id uuid REFERENCES little_letters(id) ON DELETE CASCADE,
+ owner uuid REFERENCES users(id) ON DELETE CASCADE,
+ collection text NOT NULL, PRIMARY KEY(letter_id,owner)
+);
+CREATE TABLE IF NOT EXISTS letter_preferences (
+ owner uuid PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
+ audience text NOT NULL DEFAULT 'friends' CHECK(audience IN ('friends','contacts','nobody'))
+);
