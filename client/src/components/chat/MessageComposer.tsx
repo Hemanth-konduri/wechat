@@ -113,7 +113,7 @@ export function MessageComposer({
   };
 
   const handleKeyDown = (e: KeyboardEvent<HTMLTextAreaElement>) => {
-    if (enterToSend && e.key === "Enter" && !e.shiftKey) {
+    if (!e.nativeEvent.isComposing && !e.repeat && enterToSend && e.key === "Enter" && !e.shiftKey) {
       e.preventDefault();
       onSubmit();
     }
@@ -121,6 +121,7 @@ export function MessageComposer({
 
   const handleFormSubmit = (e: FormEvent) => {
     e.preventDefault();
+    textareaRef.current?.focus({preventScroll:true});
     onSubmit();
   };
 

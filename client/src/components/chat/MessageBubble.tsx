@@ -1,3 +1,4 @@
+import { CallHistory } from "./CallHistory";
 import { ThemeInvitation } from "../themes/ThemeProvider";
 import {
   Check,
@@ -160,6 +161,30 @@ export function MessageBubble({
     message.decryptedMedia &&
     !isVoiceMessage &&
     !galleryItems;
+
+  if (message.callRecord) {
+    return <CallHistory row={message.callRecord} own={isOwn} title={message.decryptedText}
+      time={formatShortTime(message.createdAt)} />;
+  }
+
+  if (message.pending || message.retry) {
+    return <div className="flex flex-col items-end gap-1">
+      <div className="bubble-out max-w-[85%] rounded-[22px] rounded-br-[9px] bg-[#28766D] px-4 py-2.5 text-white">
+        {repliedTarget && <div className="theme-quote mb-2 line-clamp-1 border-l-2 pl-2 text-xs opacity-80">{repliedTarget.decryptedText}</div>}
+        {stickerPayload ? <img src={stickerPayload.svgUrl} alt={stickerPayload.label} className="h-28 w-28" /> :
+          <p className="whitespace-pre-wrap break-words text-[15px]">{message.decryptedText}</p>}
+        <div role="status" className="mt-1 flex items-center gap-2 text-[11px] opacity-85">
+          {formatShortTime(message.createdAt)}
+          {message.pending ? <Clock size={14} aria-label="Sending"/> : "Not sent"}
+        </div>
+      </div>
+      {message.retry && <div role="alert" className="flex max-w-[90%] items-center gap-3 rounded-xl bg-white px-3 py-2 text-xs text-rose-800">
+        <span>{message.sendError}</span>
+        <button className="font-bold" onClick={message.retry}>Retry</button>
+        <button onClick={message.dismiss}>Dismiss</button>
+      </div>}
+    </div>;
+  }
 
   return (
     <div

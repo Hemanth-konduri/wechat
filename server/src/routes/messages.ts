@@ -1,3 +1,4 @@
+import { recentCalls } from "../services/callHistory";
 import { Request, Response, Router } from "express";
 import {
   and, sql,
@@ -133,6 +134,9 @@ messagesRouter.get(
       }
 
       const now = new Date();
+      const history = recentCalls(conversationId,userId,
+        beforeParam && !Number.isNaN(beforeParam.getTime()) ? beforeParam : null,limitParam)
+        .catch(() => { console.error("Unable to load call history"); return []; });
       const rows = await withUserTx(userId, async (tx) => {
         const msgRows = await tx
           .select({
@@ -269,7 +273,7 @@ messagesRouter.get(
         });
       });
 
-      res.status(200).json({ messages: rows });
+      res.status(200).json({ messages: rows, calls: await history });
     } catch (err) {
       console.error("Load messages error:", err);
       res.status(500).json({ error: "Unable to load messages" });
@@ -300,18 +304,18 @@ messagesRouter.post("/", async (req: Request, res: Response) => {
   } = parsed.data;
 
   try {
-    const [conv] = await db
-      .select()
-      .from(conversations)
-      .where(eq(conversations.id, conversationId))
-      .limit(1);
+    const [[conv], members, [senderUser]] = await Promise.all([
+      db.select().from(conversations).where(eq(conversations.id, conversationId)).limit(1),
+      getActiveMembers(conversationId),
+      db.select({ username: users.username, displayName: users.displayName })
+        .from(users).where(eq(users.id, userId)).limit(1),
+    ]);
 
     if (!conv) {
       res.status(404).json({ error: "Conversation not found" });
       return;
     }
 
-    const members = await getActiveMembers(conversationId);
     const senderMembership = members.find((m) => m.userId === userId);
     if (!senderMembership) {
       res.status(403).json({ error: "Not a member of this conversation" });
@@ -341,11 +345,6 @@ messagesRouter.post("/", async (req: Request, res: Response) => {
       }
     }
 
-    const [senderUser] = await db
-      .select({ username: users.username, displayName: users.displayName })
-      .from(users)
-      .where(eq(users.id, userId))
-      .limit(1);
 
     const activeMemberIds = new Set(members.map((m) => m.userId));
     const validRecipients = recipients.filter((r) =>

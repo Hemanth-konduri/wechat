@@ -131,7 +131,8 @@ function CallRoom({
     remote = useRef<HTMLVideoElement>(null);
   const dialog = useRef<HTMLDialogElement>(null);
   const [needsPlay, setNeedsPlay] = useState(false);
-  const [fill, setFill] = useState(false);
+  const [fill, setFill] = useState(true);
+  useEffect(() => setFill(true), [call.callId]);
   const [quiet, setQuiet] = useState(false);
   const [mini, setMini] = useState(false);
   const [panel, setPanel] = useState<"safety" | "emoji" | null>(null);
@@ -286,7 +287,7 @@ function CallRoom({
               </span>
             )}
             {seeingVideo && (
-              <button aria-label={fill ? "Fit video" : "Fill screen"} onClick={() => setFill(!fill)}>
+              <button title={fill ? "Fit video" : "Fill screen"} aria-label={fill ? "Fit video" : "Fill screen"} onClick={() => setFill(!fill)}>
                 {fill ? <Minimize size={20} /> : <Maximize size={20} />}
               </button>
             )}

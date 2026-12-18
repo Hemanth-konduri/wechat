@@ -37,7 +37,7 @@ export function ResponseCard({message, userId, final, send}:{
   const owner = userId === message.senderId;
   const totals = owner || visibility !== "private";
   const showNames = owner || visibility === "names";
-  const {state,failed,respond,refresh} = useCardResponses(message,userId,options.length);
+  const {state,failed,respond,refresh,saving} = useCardResponses(message,userId,options.length);
   const [pending,setPending] = useState(false);
   const [published,setPublished] = useState(false);
   const [error,setError] = useState("");
@@ -68,7 +68,7 @@ export function ResponseCard({message, userId, final, send}:{
       setPublished(true);
     });
   }
-  return <section className={"chat-card response-card kind-"+type} aria-busy={pending}>
+  return <section className={"chat-card response-card kind-"+type} aria-busy={pending || saving}>
     <header>
       <CardIcon type={type}/>
       <div><small>{cards[type].label} · {closed ? "Closed" : owner ? "Your results" : "Your response"}</small>
@@ -89,7 +89,13 @@ export function ResponseCard({message, userId, final, send}:{
             const selected = mine.includes(i);
             const others = poll?.allowMultiple ? mine.filter(j => j !== i) : [];
             return <button key={i} aria-pressed={selected} disabled={closed || pending}
-              onClick={() => void perform(() => respond(selected ? others : [...others,i]))}>
+              onClick={() => {
+                setError("");
+                void respond(selected ? others : [...others,i]).catch(err => {
+                  setError(err instanceof Error ? err.message : "Response not saved. Please try again.");
+                  void refresh();
+                });
+              }}>
               <span>{selected && <Check size={14}/>}</span>{opt}
             </button>;
           })}

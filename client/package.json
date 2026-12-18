@@ -32,6 +32,7 @@
     "@fontsource/sacramento": "^5.3.1",
     "@fontsource/satisfy": "^5.3.1",
     "@fontsource/shadows-into-light": "^5.3.1",
+    "@sapphi-red/web-noise-suppressor": "^0.4.2",
     "gsap": "^3.15.1",
     "html-to-image": "^1.11.13",
     "jspdf": "^4.2.1",

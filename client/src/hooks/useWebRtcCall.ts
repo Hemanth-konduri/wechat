@@ -1,3 +1,4 @@
+import { filterVoice } from "./callNoise";
 import { currentRelay } from "../lib/socket";
 import { camera, captureError, microphone, monitor, type Quality } from "./callMedia";
 import { useEffect, useRef, useState } from "react";
@@ -86,6 +87,7 @@ interface Session {
   reactionTimer?: number;
   lastReaction: number;
   stopStats?: () => void;
+  voice?: ReturnType<typeof filterVoice>;
   videoSender?: RTCRtpSender;
   cameraRequest?: symbol;
 }
@@ -143,6 +145,7 @@ export function useWebRtcCall({
     clearTimeout(s.retryTimer);
     clearTimeout(s.reactionTimer);
     s.stopStats?.();
+    s.voice?.stop();
     s.channel?.close();
     s.pc?.close();
     s.local?.getTracks().forEach((t) => t.stop());
@@ -354,6 +357,7 @@ export function useWebRtcCall({
     pc.onconnectionstatechange = () => {
       if (session.current !== s) return;
       if (pc.connectionState === "connected") {
+        if (!callRef.current.startedAt) socket.emit("call_connected", {callId:s.id});
         clearTimeout(s.deadline);
         clearTimeout(s.retryTimer);
         s.retryTimer = undefined;
@@ -393,6 +397,7 @@ export function useWebRtcCall({
       }
       observeTrack(s, track);
       const sender = pc.addTrack(track, local);
+      if (track.kind === "audio") s.voice = filterVoice(track, sender);
       if (track.kind === "video") s.videoSender = sender;
     }
     setLocal(local);
@@ -499,6 +504,7 @@ export function useWebRtcCall({
     s.local.getAudioTracks().forEach((t) => {
       t.enabled = !muted;
     });
+    s.voice?.setMuted(muted);
     change({ isMuted: muted });
     sendState(s);
   }

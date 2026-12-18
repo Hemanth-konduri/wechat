@@ -1,6 +1,11 @@
 import type { DecryptedMessageItem, MediaAttachmentMeta } from "../../types/messaging";
 
 export interface ChatMessageItem extends DecryptedMessageItem {
+  callRecord?: import("../../types/chat").CallRecord;
+  pending?: boolean;
+  sendError?: string;
+  retry?: () => void;
+  dismiss?: () => void;
   /** Optional avatar URL used for direct/preview display when no blob download is needed */
   senderAvatarUrl?: string;
   /** Optional role label such as "Group leader" */

@@ -6,6 +6,8 @@ export default defineConfig({
   plugins: [react(), tailwindcss()],
   server: {
     port: 5173,
+    // Native sync and Gradle generate thousands of files, including copies of index.html.
+    watch: { ignored: ["**/android/**", "**/ios/**"] },
     proxy: {
       "/api": {
         target: "http://localhost:5000",

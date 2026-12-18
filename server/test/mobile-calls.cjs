@@ -4,9 +4,11 @@ const { once } = require("node:events");
 const { Server } = require("socket.io");
 const { io: connect } = require("../../client/node_modules/socket.io-client");
 
-test("presence and call routing across a phone and laptop", {timeout: 10000}, async t => {
+test("presence and call routing across a phone and laptop", {timeout: 30000}, async t => {
   process.env.DATABASE_URL = "postgres://localhost:1/unused";
   const db = require("../dist/db");
+  const records = [];
+  t.mock.method(require("../dist/services/callHistory"), "saveCall", async row => { records.push(row); });
   const privacy = require("../dist/services/privacy");
   const crypto = require("../dist/utils/crypto");
   const {registerChatHandlers} = require("../dist/sockets/chatSocket");
@@ -64,6 +66,7 @@ test("presence and call routing across a phone and laptop", {timeout: 10000}, as
   const answered = once(caller,"call_answer");
   phone.emit("call_answer",{...call,targetUserId:"caller",sdp:{type:"answer",sdp:"answer"}});
   await Promise.all([stopped,answered]);
+  caller.emit("call_connected",{callId:call.callId});
   const retry = once(phone,"call_restart");
   caller.emit("call_restart",{...call,sdp:{type:"offer",sdp:"fresh"}});
   assert.equal((await retry)[0].sdp.sdp,"fresh");
@@ -78,10 +81,33 @@ test("presence and call routing across a phone and laptop", {timeout: 10000}, as
   laptop.disconnect();
   await gone;
   assert.equal(isUserOnline("11111111-1111-4111-8111-111111111111"),true);
+  const logged = once(caller,"call_history");
   const ended = once(caller,"call_end");
   const offline = once(caller,"presence_update");
   phone.disconnect();
   await ended;
+  const [entry] = await logged;
+  assert.equal(entry.outcome,"connected");
+  assert.equal(entry.mediaType,"audio");
+  assert.equal(entry.caller,"caller");
+  assert.equal(entry.recipient,call.targetUserId);
+  assert.ok(entry.seconds >= 1);
+  assert.deepEqual(records,[entry]);
   assert.equal((await offline)[0].isOnline,false);
   assert.equal(isUserOnline("11111111-1111-4111-8111-111111111111"),false);
+  const missed = once(caller,"call_history");
+  caller.emit("call_offer",{...call,callId:"second",mediaType:"video",sdp:{type:"offer",sdp:"offer"}});
+  assert.equal((await missed)[0].outcome,"missed");
+  const again = await device(call.targetUserId);
+  const incoming = once(again,"call_offer");
+  caller.emit("call_offer",{...call,callId:"third",mediaType:"video",sdp:{type:"offer",sdp:"offer"}});
+  await incoming;
+  const both = [once(caller,"call_history"),once(again,"call_history")];
+  again.emit("call_end",{callId:"third",targetUserId:"caller",reason:"declined"});
+  const [[out],[received]] = await Promise.all(both);
+  assert.deepEqual(out,received);
+  assert.equal(received.outcome,"declined");
+  assert.equal(received.mediaType,"video");
+  assert.equal(received.seconds,0);
+  assert.equal(records.length,3);
 });

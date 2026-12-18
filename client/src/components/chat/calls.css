@@ -2,7 +2,10 @@ dialog.call-room {
   margin: 0;
   padding: 0;
   border: 0;
-  width: 100%;
+  position: fixed;
+  inset: 0;
+  width: 100vw;
+  height: 100vh;
   height: 100dvh;
   max-height: none;
   max-width: none;
@@ -40,7 +43,10 @@ dialog.call-room {
   inset: 0;
   height: 100%;
   width: 100%;
-  object-fit: contain;
+  max-width: none;
+  max-height: none;
+  object-fit: cover;
+  object-position: center;
   z-index: -2;
 }
 .call-shade {

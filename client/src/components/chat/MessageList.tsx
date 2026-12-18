@@ -209,7 +209,7 @@ export function MessageList({
       )}
 
       <div className="chat-wallpaper flex-1 space-y-4 overflow-y-auto px-4 pb-5 pt-6 thin-scroll sm:px-7 lg:px-9">
-        {loading ? (
+        {loading && !filteredMessages.length ? (
           <MessageListSkeletons />
         ) : filteredMessages.length === 0 ? (
           <div className="flex flex-col items-center py-12 text-center">
@@ -236,7 +236,7 @@ export function MessageList({
             lastDayKey = dayKey;
 
             return (
-              <div key={msg.id} className="space-y-4">
+              <div key={msg.senderId + ":" + (msg.clientMsgId || msg.id)} className="space-y-4">
                 {showDateSeparator && (
                   <div className="flex items-center justify-center">
                     <span className="theme-date rounded-full border border-[#E7EDE9] bg-white/90 px-3 py-1 text-[11px] font-medium text-[#526B67] shadow-2xs">

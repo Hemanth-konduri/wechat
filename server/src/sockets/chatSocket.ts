@@ -1,3 +1,5 @@
+import { saveCall } from "../services/callHistory";
+import type { CallRecord } from "../types/chat";
 import { createHmac, randomUUID } from "node:crypto";
 import { z } from "zod";
 import type { CallIceCandidatePayload, CallEndReason } from "../types/chat";
@@ -142,6 +144,11 @@ export function registerChatHandlers(io: TypedSocketServer) {
     recipient: string;
     ringing: Set<string>;
     answered?: string;
+    conversationId: string;
+    mediaType: CallRecord["mediaType"];
+    eligible?: boolean;
+    lifetime?: number;
+    connectedAt?: number;
     early: CallIceCandidatePayload[];
     candidates: number;
     restarts?: number;
@@ -159,8 +166,23 @@ export function registerChatHandlers(io: TypedSocketServer) {
     clearTimeout(call.timer);
     calls.delete(call.id);
   }
+  function record(call: Call, outcome: CallRecord["outcome"]) {
+    if (!call.eligible) return;
+    call.eligible = false;
+    const now = Date.now();
+    const row: CallRecord = {
+      id: randomUUID(), conversationId:call.conversationId, caller:call.caller, recipient:call.recipient,
+      mediaType:call.mediaType, outcome, createdAt:new Date(now).toISOString(),
+      seconds:call.connectedAt ? Math.max(1,Math.round((now-call.connectedAt)/1000)) : 0,
+      expiresAt:call.lifetime ? new Date(now+call.lifetime*1000).toISOString() : null,
+    };
+    io.to(["user:"+call.caller, "user:"+call.recipient]).emit("call_history",row);
+    void saveCall(row).catch(() => console.error("Unable to save call history"));
+  }
   function finish(call: Call, from: string, reason: CallEndReason = "ended") {
     remove(call);
+    record(call, call.connectedAt ? "connected" : call.answered ? "failed"
+      : reason === "declined" || reason === "busy" ? reason : "missed");
     const event = { callId: call.id, reason };
     if (from !== call.source) {
       io.to(call.source).emit("call_end", { ...event, fromUserId: call.recipient });
@@ -275,6 +297,7 @@ export function registerChatHandlers(io: TypedSocketServer) {
       // Reserve the call before awaiting membership so trickle ICE cannot overtake it.
       const call: Call = {
         id, caller: userId, source: socket.id, recipient: payload.targetUserId,
+        conversationId:payload.conversationId, mediaType:payload.mediaType,
         ringing: new Set(), early: [], candidates: 0,
         timer: setTimeout(() => finish(call, "", "missed"), 60000),
       };
@@ -282,7 +305,7 @@ export function registerChatHandlers(io: TypedSocketServer) {
       try {
         const [members, blockRows] = await Promise.all([
           db
-            .select({ userId: conversationMembers.userId, name:users.displayName, handle:users.username })
+            .select({ userId: conversationMembers.userId, name:users.displayName, handle:users.username, lifetime:conversationMembers.disappearSec })
             .from(conversationMembers)
             .innerJoin(users,eq(users.id,conversationMembers.userId))
             .innerJoin(conversations,eq(conversations.id,conversationMembers.conversationId))
@@ -330,12 +353,16 @@ export function registerChatHandlers(io: TypedSocketServer) {
           });
           return;
         }
+        call.eligible = true;
+        call.lifetime = callerInConv.lifetime ?? undefined;
         if ([...calls.values()].some(c => c !== call && (c.caller === call.recipient || (c.recipient === call.recipient && c.ringing.size)))) {
           remove(call);
+          record(call,"busy");
           socket.emit("call_unavailable", {callId:id, reason:"busy"});
           return;
         }
         if (!isUserOnline(payload.targetUserId)) {
+          record(call,"missed");
           remove(call);
           socket.emit("call_unavailable", {
             callId: payload.callId,
@@ -361,6 +388,13 @@ export function registerChatHandlers(io: TypedSocketServer) {
       } catch (err) {
         if (calls.get(id) === call) finish(call, "");
         console.error("Call offer error:", err);
+      }
+    });
+
+    socket.on("call_connected", payload => {
+      const call = calls.get(payload?.callId);
+      if (call?.answered && (call.source === socket.id || call.answered === socket.id)) {
+        call.connectedAt ??= Date.now();
       }
     });
 

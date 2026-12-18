@@ -3,7 +3,20 @@ import type { EncryptedMessageItem } from "./messaging";
 export type CallMediaType = "audio" | "video";
 export type CallEndReason = "ended" | "declined" | "busy" | "missed";
 
+export interface CallRecord {
+  id: string;
+  conversationId: string;
+  caller: string;
+  recipient: string;
+  mediaType: "audio" | "video";
+  outcome: "connected" | "missed" | "declined" | "busy" | "failed";
+  seconds: number;
+  createdAt: string;
+  expiresAt: string | null;
+}
+
 export interface ServerToClientEvents {
+  call_history: (row: CallRecord) => void;
   call_relay: (config: {urls:string[];username:string;credential:string;expires:number}) => void;
   letters_changed: (from?: string) => void;
   new_message: (message: EncryptedMessageItem) => void;
@@ -84,6 +97,7 @@ export interface ServerToClientEvents {
 }
 
 export interface ClientToServerEvents {
+  call_connected: (data: {callId:string}) => void;
   conversation_typing: (payload: {
     conversationId: string;
     isTyping: boolean;

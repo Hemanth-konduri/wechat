@@ -1,3 +1,6 @@
+import { callItem } from "./chat/CallHistory";
+import type { CallRecord } from "../types/chat";
+import { useChatWrites, useWriteQueue } from "../hooks/useChatWrites";
 import { refreshAuthSession } from "../lib/api";
 import { Bree } from "./bree/Bree";
 import { CallOverlay } from "./chat/CallOverlay";
@@ -24,7 +27,6 @@ import {
   toggleMessagePin,
   toggleMessageStar,
   updateConversationMembership,
-  uploadEncryptedMedia,
 } from "../lib/api";
 import {
   decryptMessagePayload,
@@ -36,10 +38,6 @@ import {
   encryptMessageReaction,
   formatPayloadPreview,
 } from "../lib/e2ee";
-import {
-  encryptFileForUpload,
-  inferMessageKindFromMime,
-} from "../lib/mediaCrypto";
 import { socket } from "../lib/socket";
 import type { AuthUser } from "../types/auth";
 import type {
@@ -52,7 +50,6 @@ import type {
   ConversationSummary,
   DecryptedMessageItem,
   EncryptedMessageItem,
-  MediaAttachmentMeta,
   MessageKind,
   MessagePlaintextPayload,
 } from "../types/messaging";
@@ -215,7 +212,7 @@ export function ChatWorkspace({
   const [messageSearchQuery, setMessageSearchQuery] = useState("");
   const [enterToSend, setEnterToSend] = useState(true);
 
-  const [messages, setMessages] = useState<ChatMessageItem[]>(() =>
+  const [savedMessages, setMessages] = useState<ChatMessageItem[]>(() =>
     isPreview && devPreview
       ? devPreview.messagesByConv[devPreview.initialConvId] ?? []
       : []
@@ -232,13 +229,36 @@ export function ChatWorkspace({
   const [selectedFiles, setSelectedFiles] = useState<File[]>([]);
   const [replyTo, setReplyTo] = useState<ChatMessageItem | null>(null);
   const [editingMsg, setEditingMsg] = useState<ChatMessageItem | null>(null);
-  const [sending, setSending] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   const [showGroupInfo, setShowGroupInfo] = useState(false);
   const [cardMenu, setCardMenu] = useState<{ anchor: DOMRect; conversationId: string } | null>(null);
   const currentChat = useRef(activeConvId);
   useEffect(() => { currentChat.current = activeConvId; setCardMenu(null); }, [activeConvId]);
+
+  const { messages, send: enqueue, drafts } = useChatWrites(currentUser, activeConvId, currentChat,
+    savedMessages, setMessages, (id,text) => setLastPreviews(prev => ({ ...prev, [id]:text })));
+  const visibleRef = useRef(messages);
+  visibleRef.current = messages;
+  function showReaction(id: string, userId: string, emoji?: string) {
+    setMessages(prev => prev.map(m => {
+      if (m.id !== id || m.deletedAt) return m;
+      const rest = m.decryptedReactions.filter(r => r.userId !== userId);
+      return {...m, decryptedReactions: emoji ? [...rest,{userId,emoji}] : rest};
+    }));
+  }
+  const queueAction = useWriteQueue();
+  const reactionEvents = useRef(new Map<string, symbol>());
+  const reactionWrites = useRef(new Map<string, { confirmed?: string; desired?: string; sequence: number }>());
+  useEffect(() => {
+    const expiry = savedMessages.reduce((next,m) => m.callRecord?.expiresAt
+      ? Math.min(next, Date.parse(m.callRecord.expiresAt)) : next, Infinity);
+    if (!Number.isFinite(expiry)) return;
+    const timer = window.setTimeout(() => {
+      setMessages(prev => prev.filter(m => !m.callRecord?.expiresAt || Date.parse(m.callRecord.expiresAt) > Date.now()));
+    }, Math.min(2147483647, Math.max(0,expiry - Date.now())));
+    return () => clearTimeout(timer);
+  }, [savedMessages]);
 
   const messagesEndRef = useRef<HTMLDivElement | null>(null);
   const typingTimerRef = useRef<number | null>(null);
@@ -464,6 +484,10 @@ export function ChatWorkspace({
 
   useEffect(() => {
     setMessageSearchQuery("");
+    setComposerText("");
+    setReplyTo(null);
+    setEditingMsg(null);
+    setSelectedFiles([]);
     setInfoDrawerOpen(false);
     setSelectedMsgActionsId(null);
 
@@ -478,6 +502,7 @@ export function ChatWorkspace({
     }
 
     let cancelled = false;
+    setMessages([]);
     setLoadingMessages(true);
     setError(null);
 
@@ -485,8 +510,13 @@ export function ChatWorkspace({
       .then(async (res) => {
         if (cancelled) return;
         const decrypted = await Promise.all(res.messages.map(decryptItem));
+        for (const row of res.calls ?? []) decrypted.push(callItem(row, currentUser.id));
+        decrypted.sort((a,b) => Date.parse(a.createdAt) - Date.parse(b.createdAt));
         if (cancelled) return;
-        setMessages(decrypted);
+        setMessages(prev => {
+          const known = new Set(decrypted.map(m => m.id));
+          return decrypted.concat(prev.filter(m => m.conversationId === activeConvId && !known.has(m.id)));
+        });
 
         const unreadIncoming = res.messages.filter(
           (m) => m.senderId !== currentUser.id && !m.deletedAt
@@ -497,7 +527,7 @@ export function ChatWorkspace({
           : markConversationRead(activeConvId);
 
         void markReadPromise
-          .then(() => markConversationRead(activeConvId))
+          .then(() => latestIncoming ? markConversationRead(activeConvId) : undefined)
           .then(() => {
             setConversations((prev) =>
               prev.map((c) =>
@@ -526,7 +556,7 @@ export function ChatWorkspace({
   useEffect(() => {
     const last = messages[messages.length - 1];
     if (!last || last.kind === "poll_vote" || last.kind === "event_rsvp") return;
-    messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
+    messagesEndRef.current?.scrollIntoView({ behavior: last.pending ? "instant" : "smooth" });
   }, [messages.length, activeConvId]);
 
   useEffect(() => {
@@ -569,6 +599,14 @@ export function ChatWorkspace({
     window.addEventListener("online", resume);
     window.addEventListener("breev-resume", resume);
 
+    const onCallHistory = (row: CallRecord) => {
+      if (row.caller !== currentUser.id && row.recipient !== currentUser.id) return;
+      const entry = callItem(row,currentUser.id);
+      if (currentChat.current === row.conversationId) {
+        setMessages(prev => prev.some(m => m.id === entry.id) ? prev : [...prev, entry]);
+      }
+      setLastPreviews(prev => ({...prev,[row.conversationId]:entry.decryptedText}));
+    };
     const onNewMessage = async (rawMsg: EncryptedMessageItem) => {
       const dec = await decryptItem(rawMsg);
       setLastPreviews((prev) => ({
@@ -605,7 +643,7 @@ export function ChatWorkspace({
         );
       });
 
-      if (rawMsg.conversationId === activeConvId) {
+      if (rawMsg.conversationId === currentChat.current) {
         setMessages((prev) => {
           if (prev.some((m) => m.id === dec.id)) return prev;
           return [...prev, dec];
@@ -712,45 +750,24 @@ export function ChatWorkspace({
       reactionCt: string | null;
     }) => {
       if (conversationId !== activeConvId) return;
-      setMessages((prev) => {
-        const target = prev.find((m) => m.id === messageId);
-        if (!target) return prev;
-        if (reactionCt === null || !target.wrappedKey) {
-          return prev.map((m) =>
-            m.id === messageId
-              ? {
-                  ...m,
-                  decryptedReactions: m.decryptedReactions.filter(
-                    (r) => r.userId !== userId
-                  ),
-                }
-              : m
-          );
-        }
-        void decryptMessageReaction(
-          currentUser.id,
-          messageId,
-          target.wrappedKey,
-          reactionCt
-        ).then((emoji) => {
-          setMessages((cur) =>
-            cur.map((m) =>
-              m.id === messageId
-                ? {
-                    ...m,
-                    decryptedReactions: [
-                      ...m.decryptedReactions.filter(
-                        (r) => r.userId !== userId
-                      ),
-                      { userId, emoji },
-                    ],
-                  }
-                : m
-            )
-          );
-        });
-        return prev;
-      });
+      const own = userId === currentUser.id;
+      if (own && reactionWrites.current.has(messageId)) return;
+      const key = messageId + ":" + userId;
+      const event = Symbol();
+      reactionEvents.current.set(key, event);
+      const target = visibleRef.current.find(m => m.id === messageId);
+      try {
+        if (!target?.wrappedKey) return;
+        const emoji = reactionCt
+          ? await decryptMessageReaction(currentUser.id, messageId, target.wrappedKey, reactionCt)
+          : undefined;
+        if (reactionEvents.current.get(key) !== event || (own && reactionWrites.current.has(messageId))) return;
+        showReaction(messageId, userId, emoji);
+      } catch {
+        // Keep the last readable reaction.
+      } finally {
+        if (reactionEvents.current.get(key) === event) reactionEvents.current.delete(key);
+      }
     };
 
     const onConversationUpdated = () => {
@@ -810,6 +827,7 @@ export function ChatWorkspace({
 
     socket.on("connect", onConnect);
     socket.on("disconnect", onDisconnect);
+    socket.on("call_history", onCallHistory);
     socket.on("new_message", onNewMessage);
     socket.on("message_updated", onMessageUpdated);
     socket.on("message_deleted", onMessageDeleted);
@@ -830,6 +848,7 @@ export function ChatWorkspace({
       window.removeEventListener("breev-resume", resume);
       socket.off("connect", onConnect);
       socket.off("disconnect", onDisconnect);
+      socket.off("call_history", onCallHistory);
       socket.off("new_message", onNewMessage);
       socket.off("message_updated", onMessageUpdated);
       socket.off("message_deleted", onMessageDeleted);
@@ -1059,50 +1078,7 @@ export function ChatWorkspace({
       return;
     }
 
-    const encryptedFile = await encryptFileForUpload(file);
-    const uploaded = await uploadEncryptedMedia(
-      encryptedFile.encryptedBytes,
-      encryptedFile.ciphertextSha256B64,
-      activeConversation.membership.disappearSec ?? undefined
-    );
-    const mediaMeta: MediaAttachmentMeta = {
-      blobId: uploaded.id,
-      key: encryptedFile.mediaKeyB64,
-      sha256: encryptedFile.ciphertextSha256B64,
-      mimeType: encryptedFile.mimeType,
-      fileName: encryptedFile.fileName,
-      sizeBytes: encryptedFile.originalSize,
-    };
-    const msgKind = inferMessageKindFromMime(encryptedFile.mimeType) as
-      | "image"
-      | "video"
-      | "voice"
-      | "file";
-
-    const memberIds = activeConversation.members.map((m) => m.userId);
-    const encrypted = await encryptMessageForMembers(
-      { text: caption, media: mediaMeta },
-      memberIds,
-      currentUser.id
-    );
-    const res = await sendEncryptedMessage({
-      conversationId: activeConversation.id,
-      clientMsgId: crypto.randomUUID(),
-      kind: msgKind,
-      ciphertext: encrypted.ciphertext,
-      keyEpoch: activeConversation.group?.keyEpoch ?? 1,
-      mediaBlobId: mediaMeta.blobId,
-      replyToId: replyTargetId,
-      recipients: encrypted.recipients,
-    });
-    const dec = await decryptItem(res.message);
-    setMessages((prev) =>
-      prev.some((m) => m.id === dec.id) ? prev : [...prev, dec]
-    );
-    setLastPreviews((prev) => ({
-      ...prev,
-      [activeConversation.id]: dec.decryptedText || `[${mediaMeta.fileName}]`,
-    }));
+    await enqueue(activeConversation, "file", {text:caption}, replyTargetId, file);
   };
 
   const submitMessage = async () => {
@@ -1110,172 +1086,47 @@ export function ChatWorkspace({
     const trimmed = composerText.trim();
     if (!trimmed && selectedFiles.length === 0) return;
 
-    setSending(true);
     setError(null);
     emitTyping(false);
-
-    try {
-      if (editingMsg) {
-        if (isPreview) {
-          setMessages((prev) =>
-            prev.map((m) =>
-              m.id === editingMsg.id
-                ? {
-                    ...m,
-                    editedAt: new Date().toISOString(),
-                    decryptedText: trimmed,
-                  }
-                : m
-            )
-          );
-          setEditingMsg(null);
-          setComposerText("");
-          return;
-        }
-        if (!editingMsg.wrappedKey) {
-          throw new Error("Cannot edit message without its local key");
-        }
-        const nextCiphertext = await encryptEditedText(
-          currentUser.id,
-          editingMsg.id,
-          editingMsg.wrappedKey,
-          trimmed
-        );
-        const res = await editEncryptedMessage(editingMsg.id, nextCiphertext);
-        setMessages((prev) =>
-          prev.map((m) =>
-            m.id === editingMsg.id
-              ? {
-                  ...m,
-                  ciphertext: nextCiphertext,
-                  editedAt: res.editedAt,
-                  decryptedText: trimmed,
-                }
-              : m
-          )
-        );
-        setEditingMsg(null);
-        setComposerText("");
-        return;
+    const target = replyTo?.id ?? null;
+    setComposerText("");
+    setReplyTo(null);
+    setSelectedFiles([]);
+    setEditingMsg(null);
+    if (editingMsg) {
+      const original = editingMsg;
+      const editedAt = new Date().toISOString();
+      setMessages(prev => prev.map(m => m.id === original.id ? {...m, editedAt, decryptedText:trimmed} : m));
+      if (isPreview) return;
+      try {
+        if (!original.wrappedKey) throw new Error("Cannot edit without the local key");
+        const ciphertext = await encryptEditedText(currentUser.id, original.id, original.wrappedKey, trimmed);
+        const result = await editEncryptedMessage(original.id, ciphertext);
+        setMessages(prev => prev.map(m => m.id === original.id && m.editedAt === editedAt
+          ? {...m, ciphertext, editedAt:result.editedAt} : m));
+      } catch {
+        setMessages(prev => prev.map(m => m.id === original.id && m.editedAt === editedAt
+          ? {...m, editedAt:original.editedAt, decryptedText:original.decryptedText} : m));
+        setError("Edit failed. The original message was kept.");
       }
-
-      if (selectedFiles.length > 0) {
-        for (let i = 0; i < selectedFiles.length; i += 1) {
-          await sendSingleFile(
-            selectedFiles[i],
-            i === 0 ? trimmed : "",
-            i === 0 ? (replyTo?.id ?? null) : null
-          );
-        }
-        setSelectedFiles([]);
-        setReplyTo(null);
-        setComposerText("");
-        return;
-      }
-
-      if (isPreview) {
-        const previewMsg: ChatMessageItem = {
-          id: `preview-${Date.now()}`,
-          conversationId: activeConversation.id,
-          senderId: currentUser.id,
-          senderUsername: currentUser.username,
-          senderDisplayName: currentUser.displayName,
-          senderAvatarUrl: avatarMap[currentUser.id],
-          senderRoleLabel:
-            activeConversation.membership.role === "owner"
-              ? "Group leader"
-              : undefined,
-          clientMsgId: crypto.randomUUID(),
-          kind: "text",
-          ciphertext: "",
-          wrappedKey: "preview",
-          keyEpoch: 1,
-          mediaBlobId: null,
-          replyToId: replyTo?.id ?? null,
-          createdAt: new Date().toISOString(),
-          editedAt: null,
-          deletedAt: null,
-          expiresAt: null,
-          reactions: [],
-          isStarred: false,
-          isPinned: false,
-          deliveredCount: 1,
-          readCount: 0,
-          decryptedText: trimmed,
-          decryptionError: false,
-          decryptedReactions: [],
-        };
-        setMessages((prev) => [...prev, previewMsg]);
-        setLastPreviews((prev) => ({
-          ...prev,
-          [activeConversation.id]: trimmed,
-        }));
-        setReplyTo(null);
-        setComposerText("");
-        return;
-      }
-
-      const memberIds = activeConversation.members.map((m) => m.userId);
-      const encrypted = await encryptMessageForMembers(
-        { text: trimmed },
-        memberIds,
-        currentUser.id
-      );
-
-      const res = await sendEncryptedMessage({
-        conversationId: activeConversation.id,
-        clientMsgId: crypto.randomUUID(),
-        kind: "text",
-        ciphertext: encrypted.ciphertext,
-        keyEpoch: activeConversation.group?.keyEpoch ?? 1,
-        mediaBlobId: null,
-        replyToId: replyTo?.id ?? null,
-        recipients: encrypted.recipients,
-      });
-
-      const dec = await decryptItem(res.message);
-      setMessages((prev) =>
-        prev.some((m) => m.id === dec.id) ? prev : [...prev, dec]
-      );
-      setLastPreviews((prev) => ({
-        ...prev,
-        [activeConversation.id]: dec.decryptedText,
-      }));
-      setReplyTo(null);
-      setComposerText("");
-    } catch (err) {
-      setError(
-        err instanceof ApiError
-          ? err.message
-          : err instanceof Error
-            ? err.message
-            : "Unable to send encrypted message"
-      );
-    } finally {
-      setSending(false);
+      return;
+    }
+    if (selectedFiles.length) {
+      selectedFiles.forEach((file,i) => void sendSingleFile(file, i ? "" : trimmed, i ? null : target));
+    } else {
+      await sendRichMessage("text", {text:trimmed}, target);
     }
   };
 
   const handleSendVoiceFile = async (file: File) => {
-    setSending(true);
-    setError(null);
-    try {
-      await sendSingleFile(file, "", replyTo?.id ?? null);
-      setReplyTo(null);
-    } catch (err) {
-      setError(
-        err instanceof ApiError
-          ? err.message
-          : "Unable to send encrypted voice note"
-      );
-    } finally {
-      setSending(false);
-    }
+    setReplyTo(null);
+    await sendSingleFile(file, "", replyTo?.id ?? null);
   };
 
   const sendRichMessage = async (
     kind: MessageKind,
-    payload: MessagePlaintextPayload
+    payload: MessagePlaintextPayload,
+    replyToId: string | null = null
   ) => {
     if (!activeConversation) throw new Error("Open a conversation to send this card.");
     if (isPreview) {
@@ -1292,7 +1143,7 @@ export function ChatWorkspace({
         wrappedKey: "preview",
         keyEpoch: 1,
         mediaBlobId: null,
-        replyToId: null,
+        replyToId,
         createdAt: new Date().toISOString(),
         editedAt: null,
         deletedAt: null,
@@ -1302,7 +1153,7 @@ export function ChatWorkspace({
         isPinned: false,
         deliveredCount: 1,
         readCount: 0,
-        decryptedText: formatPayloadPreview(payload),
+        decryptedText: payload.text || formatPayloadPreview(payload),
         decryptedPayload: payload,
         decryptionError: false,
         decryptedReactions: [],
@@ -1312,27 +1163,7 @@ export function ChatWorkspace({
       return;
     }
     setError(null);
-    const memberIds = activeConversation.members.map((m) => m.userId);
-    const encrypted = await encryptMessageForMembers(payload, memberIds, currentUser.id);
-    const res = await sendEncryptedMessage({
-      visibility: payload.visibility,
-      finalize: payload.result ? { id: payload.result.id, revision: payload.result.revision } : undefined,
-      conversationId: activeConversation.id,
-      clientMsgId: crypto.randomUUID(),
-      kind,
-      ciphertext: encrypted.ciphertext,
-      keyEpoch: activeConversation.group?.keyEpoch ?? 1,
-      recipients: encrypted.recipients,
-    });
-    const dec = await decryptItem(res.message);
-    if (currentChat.current !== activeConversation.id) return;
-    setMessages((prev) =>
-      prev.some((m) => m.id === dec.id) ? prev : [...prev, dec]
-    );
-    setLastPreviews((prev) => ({
-      ...prev,
-      [activeConversation.id]: dec.decryptedText,
-    }));
+    return enqueue(activeConversation, kind, payload, replyToId);
   };
 
   const handleUpdateLiveLocation = async (msg: DecryptedMessageItem) => {
@@ -1355,69 +1186,33 @@ export function ChatWorkspace({
   };
 
   const handleReaction = async (msg: ChatMessageItem, emoji: string) => {
-    if (!msg.wrappedKey) return;
-    const existingOwn = msg.decryptedReactions.find(
-      (r) => r.userId === currentUser.id
-    );
-    const removing = existingOwn?.emoji === emoji;
-
-    if (isPreview) {
-      setMessages((prev) =>
-        prev.map((m) =>
-          m.id === msg.id
-            ? {
-                ...m,
-                decryptedReactions: removing
-                  ? m.decryptedReactions.filter(
-                      (r) => r.userId !== currentUser.id
-                    )
-                  : [
-                      ...m.decryptedReactions.filter(
-                        (r) => r.userId !== currentUser.id
-                      ),
-                      { userId: currentUser.id, emoji },
-                    ],
-              }
-            : m
-        )
-      );
-      return;
-    }
-
-    try {
-      const reactionCt = removing
-        ? null
-        : await encryptMessageReaction(
-            currentUser.id,
-            msg.id,
-            msg.wrappedKey,
-            emoji
-          );
-      await setEncryptedReaction(msg.id, reactionCt);
-      setMessages((prev) =>
-        prev.map((m) =>
-          m.id === msg.id
-            ? {
-                ...m,
-                decryptedReactions: removing
-                  ? m.decryptedReactions.filter(
-                      (r) => r.userId !== currentUser.id
-                    )
-                  : [
-                      ...m.decryptedReactions.filter(
-                        (r) => r.userId !== currentUser.id
-                      ),
-                      { userId: currentUser.id, emoji },
-                    ],
-              }
-            : m
-        )
-      );
-    } catch (err) {
-      setError(
-        err instanceof ApiError ? err.message : "Unable to update reaction"
-      );
-    }
+    const {id, wrappedKey} = msg;
+    if (!wrappedKey) return;
+    setSelectedMsgActionsId(null);
+    const mine = msg.decryptedReactions.find(r => r.userId === currentUser.id)?.emoji;
+    const write = reactionWrites.current.get(id) ?? { confirmed:mine, desired:mine, sequence:0 };
+    const next = write.desired === emoji ? undefined : emoji;
+    reactionEvents.current.delete(id + ":" + currentUser.id);
+    showReaction(id, currentUser.id, next);
+    if (isPreview) return;
+    reactionWrites.current.set(id, write);
+    write.desired = next;
+    const sequence = ++write.sequence;
+    await queueAction("reaction:" + id, async () => {
+      if (sequence !== write.sequence) return;
+      try {
+        const ciphertext = next ? await encryptMessageReaction(currentUser.id, id, wrappedKey, next) : null;
+        await setEncryptedReaction(id, ciphertext);
+        write.confirmed = next;
+      } catch (error) {
+        if (sequence === write.sequence) setError(error instanceof ApiError ? error.message : "Unable to update reaction");
+      } finally {
+        if (sequence === write.sequence) {
+          reactionWrites.current.delete(id);
+          showReaction(id, currentUser.id, write.confirmed);
+        }
+      }
+    });
   };
 
   const handleDeleteMessage = async (msg: ChatMessageItem) => {
@@ -1457,47 +1252,32 @@ export function ChatWorkspace({
     }
   };
 
-  const handleToggleStar = async (msg: ChatMessageItem) => {
-    if (isPreview) {
-      setMessages((prev) =>
-        prev.map((m) =>
-          m.id === msg.id ? { ...m, isStarred: !msg.isStarred } : m
-        )
-      );
-      return;
-    }
-    try {
-      await toggleMessageStar(msg.id, !msg.isStarred);
-      setMessages((prev) =>
-        prev.map((m) =>
-          m.id === msg.id ? { ...m, isStarred: !msg.isStarred } : m
-        )
-      );
-    } catch (err) {
-      setError(err instanceof ApiError ? err.message : "Unable to star");
-    }
-  };
-
-  const handleTogglePin = async (msg: ChatMessageItem) => {
-    if (isPreview) {
-      setMessages((prev) =>
-        prev.map((m) =>
-          m.id === msg.id ? { ...m, isPinned: !msg.isPinned } : m
-        )
-      );
-      return;
-    }
-    try {
-      await toggleMessagePin(msg.id, !msg.isPinned);
-      setMessages((prev) =>
-        prev.map((m) =>
-          m.id === msg.id ? { ...m, isPinned: !msg.isPinned } : m
-        )
-      );
-    } catch (err) {
-      setError(err instanceof ApiError ? err.message : "Unable to pin");
-    }
-  };
+  const flagWrites = useRef(new Map<string,{confirmed:boolean; revision:number}>());
+  function toggleFlag(msg: ChatMessageItem, field: "isStarred" | "isPinned") {
+    const key = field + msg.id;
+    const next = !msg[field];
+    const apply = (value:boolean) => setMessages(prev => prev.map(m => m.id === msg.id ? {...m,[field]:value} : m));
+    apply(next);
+    if (isPreview) return;
+    const state = flagWrites.current.get(key) ?? {confirmed:msg[field],revision:0};
+    flagWrites.current.set(key,state);
+    const revision = ++state.revision;
+    void queueAction(key, async () => {
+      try {
+        await (field === "isPinned" ? toggleMessagePin : toggleMessageStar)(msg.id,next);
+        state.confirmed = next;
+      } catch {
+        if (revision === state.revision) setError("Unable to update message");
+      } finally {
+        if (revision === state.revision) {
+          flagWrites.current.delete(key);
+          apply(state.confirmed);
+        }
+      }
+    });
+  }
+  const handleToggleStar = (msg: ChatMessageItem) => toggleFlag(msg,"isStarred");
+  const handleTogglePin = (msg: ChatMessageItem) => toggleFlag(msg,"isPinned");
 
   const handleToggleConvFlag = async (
     conv: ConversationSummary,
@@ -1669,7 +1449,7 @@ export function ChatWorkspace({
         loadContacts();
       }}
       contacts={contacts}
-      lastPreviews={lastPreviews}
+      lastPreviews={{...lastPreviews,...drafts}}
       avatarMap={avatarMap}
       activeConvId={activeConvId}
       selectedChannel={workspaceView.type === "channel" ? workspaceView.channel : null}
@@ -1928,7 +1708,7 @@ export function ChatWorkspace({
             selectedFiles={selectedFiles}
             replyTo={replyTo}
             editingMsg={editingMsg}
-            sending={sending}
+            sending={false}
             disabled={!isPreview && e2eeStatus.state !== "ready" && e2eeStatus.state !== "missing_local_keys"}
             enterToSend={enterToSend}
             onChangeText={handleComposerChange}

@@ -177,6 +177,20 @@ CREATE TABLE group_info (
   key_epoch         INTEGER NOT NULL DEFAULT 1        -- bumps on member removal (key rotation)
 );
 
+CREATE TABLE IF NOT EXISTS chat_call_history (
+  id UUID PRIMARY KEY,
+  conversation_id UUID NOT NULL REFERENCES conversations(id) ON DELETE CASCADE,
+  caller UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  recipient UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  media_type TEXT NOT NULL CHECK (media_type IN ('audio','video')),
+  outcome TEXT NOT NULL CHECK (outcome IN ('connected','missed','declined','busy','failed')),
+  seconds INTEGER NOT NULL CHECK (seconds >= 0),
+  created_at TIMESTAMPTZ NOT NULL,
+  expires_at TIMESTAMPTZ
+);
+CREATE INDEX IF NOT EXISTS chat_call_history_recent ON chat_call_history(conversation_id, created_at DESC);
+CREATE INDEX IF NOT EXISTS chat_call_history_expiry ON chat_call_history(expires_at) WHERE expires_at IS NOT NULL;
+
 CREATE TABLE conversation_members (
   conversation_id   UUID NOT NULL REFERENCES conversations(id) ON DELETE CASCADE,
   user_id           UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE,

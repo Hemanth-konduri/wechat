@@ -578,7 +578,7 @@ export function fetchConversationMessages(
   before?: string
 ) {
   const qs = before ? `?before=${encodeURIComponent(before)}` : "";
-  return apiFetch<{ messages: EncryptedMessageItem[] }>(
+  return apiFetch<{ messages: EncryptedMessageItem[]; calls?: import("../types/chat").CallRecord[] }>(
     `/api/messages/${conversationId}${qs}`
   );
 }

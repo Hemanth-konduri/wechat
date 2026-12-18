@@ -1,3 +1,4 @@
+import { useWriteQueue } from "../hooks/useChatWrites";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { apiFetch } from "./api";
 import { decryptMessagePayload, encryptEditedPayload, encryptMessageForMembers } from "./e2ee";
@@ -21,6 +22,11 @@ export function useCardResponses(message: DecryptedMessageItem, userId: string, 
     closed: false, revision: 0, unreadable: 0, entries: id === "sample-plans" ? ["Eleanor Pena","Dustin Lane","Esther Henry","Lucas Bennett"].map((name,i) => ({mine:false,name,indexes:[i < 3 ? 0 : 1]})) : [],
   } : null);
   const [failed, setFailed] = useState(false);
+  const waiting = useRef(0);
+  const refreshAfterWrite = useRef(false);
+  const [selection, setSelection] = useState<number[] | null>(null);
+  const writes = useRef(0);
+  const queue = useWriteQueue();
   const request = useRef(0);
 
   const refresh = useCallback(async (body?: string) => {
@@ -50,7 +56,11 @@ export function useCardResponses(message: DecryptedMessageItem, userId: string, 
   useEffect(() => {
     if (demo) return;
     const load = () => { void refresh(); };
-    const changed = (target:string) => { if (id === target) load(); };
+    const changed = (target:string) => {
+      if (id !== target) return;
+      if (waiting.current) refreshAfterWrite.current = true;
+      else load();
+    };
     load();
     socket.on("card_changed", changed);
     socket.on("connect", load);
@@ -67,6 +77,26 @@ export function useCardResponses(message: DecryptedMessageItem, userId: string, 
       setState({...state,entries:[...state.entries.filter(e => !e.mine),{mine:true,name:"You",indexes}]});
       return;
     }
+    setSelection(indexes);
+    const version = ++writes.current;
+    await queue(id, async () => {
+      if (version !== writes.current) return;
+      try {
+        waiting.current++;
+        await submit(indexes, wrappedKey);
+      } finally {
+        waiting.current--;
+        if (version === writes.current) {
+          setSelection(null);
+          if (refreshAfterWrite.current) {
+            refreshAfterWrite.current = false;
+            void refresh();
+          }
+        }
+      }
+    });
+  }
+  async function submit(indexes: number[], wrappedKey: string) {
     const payload = { text:"", answer:{id,indexes} };
     if (visibility === "private") {
       const {ciphertext, recipients} = await encryptMessageForMembers(payload, [senderId,userId], userId);
@@ -77,5 +107,8 @@ export function useCardResponses(message: DecryptedMessageItem, userId: string, 
       await refresh(JSON.stringify({ciphertext}));
     }
   }
-  return { state, respond, failed, refresh };
+  const visible = state && selection && !state.closed
+    ? {...state, entries:[...state.entries.filter(row => !row.mine), {mine:true,name:"You",indexes:selection}]}
+    : state;
+  return { state: visible, respond, failed, refresh, saving:selection !== null };
 }

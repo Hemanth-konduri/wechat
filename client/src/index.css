@@ -139,6 +139,12 @@
 .chat-center-grid > header > div:first-child { height: 64px; }
 .chat-center-grid > header > div:first-child > div > button { color: #426d64; }
 .chat-wallpaper { min-height: 0; min-width: 0; overflow-x: hidden; container-type: inline-size; }
+/* Keep the active toolbar above earlier rows and date separators. */
+.chat-wallpaper .theme-date { pointer-events: none; }
+.chat-wallpaper .msg-enter:is(:hover, :focus-within, :has(.message-actions.pointer-events-auto)) {
+  position: relative;
+  z-index: 22;
+}
 .chat-wallpaper .message-actions {
   max-width: calc(100cqw - 3rem);
   overflow-x: auto;
