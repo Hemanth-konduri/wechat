@@ -1,5 +1,7 @@
 import { Bree } from "./bree/Bree";
+import { CallOverlay } from "./chat/CallOverlay";
 import { SafetyNumberModal } from "./SafetyNumberModal";
+import { useWebRtcCall } from "../hooks/useWebRtcCall";
 import {lazy,startTransition,Suspense} from "react";
 import {useLetters} from "./letters/useLetters";
 import { ThemeProvider, ConversationSurface } from "./themes/ThemeProvider";
@@ -933,6 +935,13 @@ export function ChatWorkspace({
     return {};
   }, [devPreview, isPreview]);
 
+  const rtcCall = useWebRtcCall({
+    currentUser,
+    socket,
+    isPreview,
+    avatarMap,
+  });
+
   const presenceMap = useMemo(() => {
     const map: Record<string, { isOnline: boolean; subtitle?: string }> = {};
     for (const c of contacts) {
@@ -1780,6 +1789,16 @@ export function ChatWorkspace({
             }
             onOpenGroupModal={() => setShowGroupInfo(true)}
             onOpenKeys={onOpenKeys}
+            onStartCall={(mediaType) =>
+              rtcCall.startCall({
+                conversation: activeConversation,
+                title: getConversationTitle(activeConversation),
+                avatarUrl: activeConversation.peer
+                  ? avatarMap[activeConversation.peer.id]
+                  : avatarMap[activeConversation.id],
+                mediaType,
+              })
+            }
             onReportPeer={
               activeConversation.type === "direct" && activeConversation.peer
                 ? () =>
@@ -1975,6 +1994,19 @@ export function ChatWorkspace({
           onSend={sendRichMessage}
         />
       )}
+
+      <CallOverlay
+        call={rtcCall.call}
+        localStream={rtcCall.localStream}
+        remoteStream={rtcCall.remoteStream}
+        elapsedSeconds={rtcCall.elapsedSeconds}
+        onAccept={() => void rtcCall.acceptCall()}
+        onDecline={rtcCall.declineCall}
+        onEnd={rtcCall.endCall}
+        onToggleMute={rtcCall.toggleMute}
+        onToggleCamera={rtcCall.toggleCamera}
+        onFlipCamera={() => void rtcCall.flipCamera()}
+      />
     </>
   );
 }

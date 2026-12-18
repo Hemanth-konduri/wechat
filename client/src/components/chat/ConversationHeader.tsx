@@ -4,7 +4,6 @@ import {
   Archive,
   ChevronLeft,
   Flag,
-  Info,
   MoreVertical,
   Phone,
   Pin,
@@ -15,6 +14,7 @@ import {
   X,
 } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
+import type { CallMediaType } from "../../types/chat";
 import type { ConversationSummary } from "../../types/messaging";
 import { UserAvatar } from "./UserAvatar";
 
@@ -32,6 +32,7 @@ interface ConversationHeaderProps {
   onToggleArchive: () => void;
   onOpenGroupModal: () => void;
   onOpenKeys: () => void;
+  onStartCall?: (mediaType: CallMediaType) => Promise<string | null> | string | null;
   onReportPeer?: () => void;
 }
 
@@ -49,6 +50,7 @@ export function ConversationHeader({
   onToggleArchive,
   onOpenGroupModal,
   onOpenKeys,
+  onStartCall,
   onReportPeer,
 }: ConversationHeaderProps) {
   const themes=useChatTheme();
@@ -93,71 +95,90 @@ export function ConversationHeader({
 
   return (
     <header className="relative border-b border-[#E8EFEB] bg-white">
-      <div className="flex h-[84px] items-center justify-between gap-3 px-4 sm:px-7 lg:px-9">
-        <div className="flex min-w-0 items-center gap-3">
+      <div className="flex h-[58px] items-center justify-between gap-2 px-3 sm:h-[64px] sm:px-6 lg:px-8">
+        <div className="flex min-w-0 items-center gap-2 sm:gap-3">
           <button
             type="button"
             onClick={onBack}
             aria-label="Back to conversations"
-            className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-[#203C39] transition hover:bg-[#F4F7F4] md:hidden"
+            className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-[#203C39] transition hover:bg-[#F4F7F4] md:hidden"
           >
             <ChevronLeft className="h-5 w-5" />
           </button>
 
-          <UserAvatar
-            seed={conversation.id}
-            name={title}
-            avatarBlobId={
-              conversation.type === "group"
-                ? conversation.group?.iconBlobId
-                : conversation.peer?.avatarBlobId
-            }
-            avatarUrl={avatarUrl}
-            size="md"
-            isOnline={
-              conversation.type === "direct" &&
-              Boolean(conversation.peer?.isOnline)
-            }
-            statusBorderClass="border-white"
-          />
-
-          <div className="min-w-0">
-            <h1 className="truncate text-[17px] font-semibold leading-tight text-[#203C39] sm:text-[18px]">
-              {title}
-            </h1>
-            <p
-              className={`mt-0.5 truncate text-[12px] sm:text-[13px] ${
-                activeTyping.length > 0 ? "text-[#26756B]" : "text-[#6D807C]"
-              }`}
-            >
-              {subtitle}
-            </p>
-          </div>
-        </div>
-
-        <div className="flex shrink-0 items-center gap-1 sm:gap-1.5">
           <button
             type="button"
-            onClick={() =>
-              setCallNotice("Encrypted video calls are not enabled yet.")
-            }
+            onClick={onToggleInfoPanel}
+            aria-label="Conversation info"
+            aria-expanded={showInfoPanel}
+            title="View info"
+            className="flex min-w-0 items-center gap-2.5 rounded-xl py-1 pr-2 text-left transition hover:bg-[#F6FAF7]"
+          >
+            <UserAvatar
+              seed={conversation.id}
+              name={title}
+              avatarBlobId={
+                conversation.type === "group"
+                  ? conversation.group?.iconBlobId
+                  : conversation.peer?.avatarBlobId
+              }
+              avatarUrl={avatarUrl}
+              size="md"
+              isOnline={
+                conversation.type === "direct" &&
+                Boolean(conversation.peer?.isOnline)
+              }
+              statusBorderClass="border-white"
+            />
+
+            <div className="min-w-0">
+              <h1 className="truncate text-[15.5px] font-semibold leading-tight text-[#203C39] sm:text-[16.5px]">
+                {title}
+              </h1>
+              <p
+                className={`mt-0.5 truncate text-[11.5px] sm:text-[12px] ${
+                  activeTyping.length > 0 ? "text-[#26756B]" : "text-[#6D807C]"
+                }`}
+              >
+                {subtitle}
+              </p>
+            </div>
+          </button>
+        </div>
+
+        <div className="flex shrink-0 items-center gap-0.5 sm:gap-1">
+          <button
+            type="button"
+            onClick={async () => {
+              if (!onStartCall) {
+                setCallNotice("Video calls are unavailable right now.");
+                return;
+              }
+              const err = await onStartCall("video");
+              if (err) setCallNotice(err);
+            }}
             aria-label="Video call"
             title="Video call"
-            className="flex h-9 w-9 items-center justify-center rounded-full bg-[#F4F7F4] text-[#6D807C] transition duration-150 hover:bg-[#DDF1E9] hover:text-[#1A655C]"
+            className="flex h-9 w-9 items-center justify-center rounded-full text-[#526B67] transition duration-150 hover:bg-[#F2F6F3] hover:text-[#1A655C]"
           >
-            <Video className="h-[18px] w-[18px]" strokeWidth={1.9} />
+            <Video className="h-[19px] w-[19px]" strokeWidth={1.85} />
           </button>
 
           <button
             type="button"
-            onClick={() =>
-              setCallNotice("Encrypted audio calls are not enabled yet.")
-            }
+            onClick={async () => {
+              if (!onStartCall) {
+                setCallNotice("Audio calls are unavailable right now.");
+                return;
+              }
+              const err = await onStartCall("audio");
+              if (err) setCallNotice(err);
+            }}
             aria-label="Audio call"
             title="Audio call"
-            className="flex h-9 w-9 items-center justify-center rounded-full bg-[#F4F7F4] text-[#6D807C] transition duration-150 hover:bg-[#DDF1E9] hover:text-[#1A655C]"
+            className="flex h-9 w-9 items-center justify-center rounded-full text-[#526B67] transition duration-150 hover:bg-[#F2F6F3] hover:text-[#1A655C]"
           >
-            <Phone className="h-[18px] w-[18px]" strokeWidth={1.9} />
+            <Phone className="h-[18px] w-[18px]" strokeWidth={1.85} />
           </button>
 
           <button
@@ -172,27 +193,11 @@ export function ConversationHeader({
             title="Search messages"
             className={`flex h-9 w-9 items-center justify-center rounded-full transition duration-150 ${
               showSearchBar
-                ? "bg-[#DDF1E9] text-[#1A655C]"
-                : "bg-[#F4F7F4] text-[#6D807C] hover:bg-[#DDF1E9] hover:text-[#1A655C]"
+                ? "bg-[#E7F4EE] text-[#1A655C]"
+                : "text-[#526B67] hover:bg-[#F2F6F3] hover:text-[#1A655C]"
             }`}
           >
-            <Search className="h-[18px] w-[18px]" strokeWidth={1.9} />
-          </button>
-
-          <button
-            type="button"
-            onClick={onToggleInfoPanel}
-            aria-label="Toggle conversation information"
-            aria-pressed={showInfoPanel}
-            title="Conversation info"
-            className={`flex h-9 items-center justify-center gap-1.5 rounded-full px-3 text-[12px] font-medium transition duration-150 ${
-              showInfoPanel
-                ? "bg-[#26756B] text-white"
-                : "bg-[#F4F7F4] text-[#203C39] hover:bg-[#DDF1E9] hover:text-[#1A655C]"
-            }`}
-          >
-            <Info className="h-[16px] w-[16px]" strokeWidth={1.9} />
-            <span className="hidden sm:inline">Info</span>
+            <Search className="h-[18px] w-[18px]" strokeWidth={1.85} />
           </button>
 
           <div ref={menuRef} className="relative">

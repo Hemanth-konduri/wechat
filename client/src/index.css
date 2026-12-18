@@ -136,7 +136,7 @@
   background: var(--paper);
   border-bottom-color: #edece3;
 }
-.chat-center-grid > header > div:first-child { height: 80px; }
+.chat-center-grid > header > div:first-child { height: 64px; }
 .chat-center-grid > header > div:first-child > div > button { color: #426d64; }
 .chat-wallpaper { min-height: 0; min-width: 0; overflow-x: hidden; container-type: inline-size; }
 .chat-wallpaper .message-actions {
@@ -171,7 +171,7 @@
   .chat-composer { margin-inline: 9px; }
 }
 @media (max-width: 767px) {
-  .chat-center-grid > header > div:first-child { height: 68px; padding-inline: 6px; }
+  .chat-center-grid > header > div:first-child { height: 58px; padding-inline: 6px; }
   .chat-center-grid > header > div:first-child > div:first-child { gap: 6px; }
   .chat-composer form { padding-inline: 5px; }
   .chat-composer textarea { font-size: 14px; }

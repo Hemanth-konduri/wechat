@@ -20,7 +20,8 @@ if (nodeEnv === "production" && !process.env.OTP_SECRET) {
 
 export const env = {
   PORT: Number(process.env.PORT) || 5000,
-  CLIENT_URL: process.env.CLIENT_URL || "http://localhost:5173",
+  // HTTP and Socket.IO must match the browser's serialized Origin (no path or trailing slash).
+  CLIENT_URL: new URL(process.env.CLIENT_URL || "http://localhost:5173").origin,
   NODE_ENV: nodeEnv,
   DATABASE_URL: process.env.DATABASE_URL || "",
   DATABASE_ADMIN_URL: process.env.DATABASE_ADMIN_URL || "",

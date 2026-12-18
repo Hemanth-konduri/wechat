@@ -1,5 +1,8 @@
 import type { EncryptedMessageItem } from "./messaging";
 
+export type CallMediaType = "audio" | "video";
+export type CallEndReason = "ended" | "declined" | "busy" | "missed";
+
 export interface ServerToClientEvents {
   letters_changed: (from?: string) => void;
   new_message: (message: EncryptedMessageItem) => void;
@@ -43,11 +46,63 @@ export interface ServerToClientEvents {
   themes_changed: () => void;
   card_changed: (messageId: string) => void;
   story_posted: (payload: { authorId: string; storyId: string }) => void;
+  call_offer: (payload: {
+    callId: string;
+    conversationId: string;
+    fromUserId: string;
+    callerName: string;
+    callerAvatarBlobId?: string | null;
+    mediaType: CallMediaType;
+    sdp: RTCSessionDescriptionInit;
+  }) => void;
+  call_answer: (payload: {
+    callId: string;
+    fromUserId: string;
+    sdp: RTCSessionDescriptionInit;
+  }) => void;
+  call_ice: (payload: {
+    callId: string;
+    fromUserId: string;
+    candidate: RTCIceCandidateInit;
+  }) => void;
+  call_end: (payload: {
+    callId: string;
+    fromUserId: string;
+    reason?: CallEndReason;
+  }) => void;
+  call_unavailable: (payload: {
+    callId: string;
+    reason: "offline" | "blocked" | "not_member";
+  }) => void;
 }
 
 export interface ClientToServerEvents {
   conversation_typing: (payload: {
     conversationId: string;
     isTyping: boolean;
+  }) => void;
+  call_offer: (payload: {
+    callId: string;
+    conversationId: string;
+    targetUserId: string;
+    callerName: string;
+    callerAvatarBlobId?: string | null;
+    mediaType: CallMediaType;
+    sdp: RTCSessionDescriptionInit;
+  }) => void;
+  call_answer: (payload: {
+    callId: string;
+    targetUserId: string;
+    sdp: RTCSessionDescriptionInit;
+  }) => void;
+  call_ice: (payload: {
+    callId: string;
+    targetUserId: string;
+    candidate: RTCIceCandidateInit;
+  }) => void;
+  call_end: (payload: {
+    callId: string;
+    targetUserId: string;
+    reason?: CallEndReason;
   }) => void;
 }

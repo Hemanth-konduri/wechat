@@ -1,6 +1,7 @@
-import { and, eq, inArray, isNull } from "drizzle-orm";
+import { and, eq, inArray, isNull, or } from "drizzle-orm";
 import { db, withUserTx } from "../db";
 import {
+  blocks,
   contacts,
   conversationMembers,
   conversations,
@@ -184,6 +185,104 @@ export function registerChatHandlers(io: TypedSocketServer) {
       } catch (err) {
         console.error("Typing event error:", err);
       }
+    });
+
+    socket.on("call_offer", async (payload) => {
+      if (!payload?.callId || !payload?.conversationId || !payload?.targetUserId) {
+        return;
+      }
+      try {
+        const [members, blockRows] = await Promise.all([
+          db
+            .select({ userId: conversationMembers.userId })
+            .from(conversationMembers)
+            .where(
+              and(
+                eq(conversationMembers.conversationId, payload.conversationId),
+                isNull(conversationMembers.leftAt)
+              )
+            ),
+          db
+            .select({ blockerId: blocks.blockerId })
+            .from(blocks)
+            .where(
+              or(
+                and(
+                  eq(blocks.blockerId, userId),
+                  eq(blocks.blockedId, payload.targetUserId)
+                ),
+                and(
+                  eq(blocks.blockerId, payload.targetUserId),
+                  eq(blocks.blockedId, userId)
+                )
+              )
+            )
+            .limit(1),
+        ]);
+
+        const callerInConv = members.some((m) => m.userId === userId);
+        const targetInConv = members.some((m) => m.userId === payload.targetUserId);
+        if (!callerInConv || !targetInConv) {
+          socket.emit("call_unavailable", {
+            callId: payload.callId,
+            reason: "not_member",
+          });
+          return;
+        }
+        if (blockRows.length > 0) {
+          socket.emit("call_unavailable", {
+            callId: payload.callId,
+            reason: "blocked",
+          });
+          return;
+        }
+        if (!isUserOnline(payload.targetUserId)) {
+          socket.emit("call_unavailable", {
+            callId: payload.callId,
+            reason: "offline",
+          });
+          return;
+        }
+
+        io.to(`user:${payload.targetUserId}`).emit("call_offer", {
+          callId: payload.callId,
+          conversationId: payload.conversationId,
+          fromUserId: userId,
+          callerName: payload.callerName,
+          callerAvatarBlobId: payload.callerAvatarBlobId,
+          mediaType: payload.mediaType,
+          sdp: payload.sdp,
+        });
+      } catch (err) {
+        console.error("Call offer error:", err);
+      }
+    });
+
+    socket.on("call_answer", (payload) => {
+      if (!payload?.callId || !payload?.targetUserId || !payload?.sdp) return;
+      io.to(`user:${payload.targetUserId}`).emit("call_answer", {
+        callId: payload.callId,
+        fromUserId: userId,
+        sdp: payload.sdp,
+      });
+    });
+
+    socket.on("call_ice", (payload) => {
+      if (!payload?.callId || !payload?.targetUserId || !payload?.candidate) return;
+      io.to(`user:${payload.targetUserId}`).emit("call_ice", {
+        callId: payload.callId,
+        fromUserId: userId,
+        candidate: payload.candidate,
+      });
+    });
+
+    socket.on("call_end", (payload) => {
+      if (!payload?.callId || !payload?.targetUserId) return;
+      io.to(`user:${payload.targetUserId}`).emit("call_end", {
+        callId: payload.callId,
+        fromUserId: userId,
+        reason: payload.reason,
+      });
     });
 
     socket.on("disconnect", async () => {

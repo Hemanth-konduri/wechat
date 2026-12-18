@@ -79,7 +79,7 @@ authRouter.use((req,res,next)=>{
   if(req.method!=="GET" && req.method!=="HEAD"){
     const origin=req.get("Origin");
     const local=env.NODE_ENV!=="production" && /^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(origin || "");
-    if(origin ? origin!==new URL(env.CLIENT_URL).origin && !local : req.get("X-WeChat-Request")!=="1"){
+    if(origin ? origin!==env.CLIENT_URL && !local : req.get("X-WeChat-Request")!=="1"){
       res.status(403).json({error:"Request origin not allowed."});return;
     }
   }
