@@ -1844,9 +1844,13 @@ export function ChatWorkspace({
             />
           </div>
 
-          {!isPreview && e2eeStatus.state === "missing_local_keys" && (
-            <button className="mx-4 mb-2 rounded-xl bg-amber-50 p-3 text-sm text-amber-900" onClick={() => setShowDeviceSetup(true)}>
-              This browser lacks your encryption keys. Use your original browser for older letters or set up this device for new messages.
+          {!isPreview && e2eeStatus.state === "error" && (
+            <button
+              type="button"
+              className="mx-4 mb-2 rounded-xl bg-amber-50 p-3 text-sm text-amber-900"
+              onClick={() => setShowDeviceSetup(true)}
+            >
+              Chat connection paused. Tap to reconnect this device.
             </button>
           )}
           <MessageComposer
