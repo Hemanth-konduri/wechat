@@ -64,6 +64,16 @@ test("presence and call routing across a phone and laptop", {timeout: 10000}, as
   const answered = once(caller,"call_answer");
   phone.emit("call_answer",{...call,targetUserId:"caller",sdp:{type:"answer",sdp:"answer"}});
   await Promise.all([stopped,answered]);
+  const retry = once(phone,"call_restart");
+  caller.emit("call_restart",{...call,sdp:{type:"offer",sdp:"fresh"}});
+  assert.equal((await retry)[0].sdp.sdp,"fresh");
+  const response = once(caller,"call_restart");
+  laptop.emit("call_restart",{...call,targetUserId:"caller",sdp:{type:"answer",sdp:"wrong device"}});
+  phone.emit("call_restart",{...call,targetUserId:"caller",sdp:{type:"answer",sdp:"accepted"}});
+  assert.equal((await response)[0].sdp.sdp,"accepted");
+  const forwarded = once(caller,"call_ice");
+  phone.emit("call_ice",{...call,targetUserId:"caller",candidate:{candidate:"new",sdpMid:"0",usernameFragment:"abcd"}});
+  assert.equal((await forwarded)[0].candidate.usernameFragment,"abcd");
   const gone = once(io.sockets.sockets.get(laptop.id),"disconnect");
   laptop.disconnect();
   await gone;

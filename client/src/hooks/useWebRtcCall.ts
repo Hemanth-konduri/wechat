@@ -78,6 +78,11 @@ interface Session {
   offer?: RTCSessionDescriptionInit;
   local?: MediaStream;
   deadline?: number;
+  retryTimer?: number;
+  retrying?: boolean;
+  retries?: number;
+  applyingRemote?: boolean;
+  hasRelay?: boolean;
   reactionTimer?: number;
   lastReaction: number;
   stopStats?: () => void;
@@ -135,6 +140,7 @@ export function useWebRtcCall({
   function dispose(s: Session) {
     session.current = null;
     clearTimeout(s.deadline);
+    clearTimeout(s.retryTimer);
     clearTimeout(s.reactionTimer);
     s.stopStats?.();
     s.channel?.close();
@@ -239,11 +245,68 @@ export function useWebRtcCall({
 
   async function receiveDescription(s: Session, description: RTCSessionDescriptionInit) {
     const pc = s.pc!;
-    await pc.setRemoteDescription(description);
+    s.applyingRemote = true;
+    try {
+      await pc.setRemoteDescription(description);
+    } finally {
+      s.applyingRemote = false;
+    }
     for (const ice of s.ice.splice(0)) {
       if (session.current !== s) return;
       await pc.addIceCandidate(ice).catch(() => {});
     }
+  }
+
+  function routeError(s: Session) {
+    return s.hasRelay ? "No media route. Try another network." : "Direct call failed. No relay configured.";
+  }
+
+  // A new ICE exchange uses the existing tracks and does not ring again.
+  // Include gathered candidates in the SDP as well as trickling late ones.
+  async function retryRoute(s: Session, incoming?: RTCSessionDescriptionInit) {
+    const pc = s.pc;
+    if (!pc || session.current !== s || !socket.connected) return;
+    try {
+      if (incoming?.type === "answer") {
+        if (s.offer || !s.retrying || pc.signalingState !== "have-local-offer") return;
+        await receiveDescription(s, incoming);
+        return;
+      }
+      if (!!incoming !== !!s.offer || pc.signalingState !== "stable" || (s.retries ?? 0) >= 3) return;
+      s.retries = (s.retries ?? 0) + 1;
+      s.retrying = true;
+      s.ready = false;
+      change({ reconnecting: true, statusText: "Trying another route..." });
+      timeout(s, 18000, routeError(s));
+      const servers = buildIceServers();
+      if (currentRelay()) {
+        pc.setConfiguration({ ...pc.getConfiguration(), iceServers: servers });
+        s.hasRelay = true;
+      }
+      if (incoming) await receiveDescription(s, incoming);
+      const desc = incoming ? await pc.createAnswer() : await pc.createOffer({iceRestart: true});
+      await pc.setLocalDescription(desc);
+      const until = Date.now() + 1200;
+      while (session.current === s && pc.iceGatheringState !== "complete" && Date.now() < until) {
+        await new Promise(resolve => window.setTimeout(resolve, 60));
+      }
+      if (session.current !== s || !pc.localDescription || !socket.connected) return;
+      socket.emit("call_restart", {
+        callId: s.id, targetUserId: s.peer, sdp: pc.localDescription.toJSON(),
+      });
+      s.ready = true;
+      for (const candidate of s.outgoing.splice(0)) sendCandidate(s, candidate);
+    } catch {
+      finish(s, routeError(s), "ended");
+    }
+  }
+
+  function scheduleRetry(s: Session, delay: number) {
+    if (s.offer || s.retrying || s.retryTimer !== undefined) return;
+    s.retryTimer = window.setTimeout(() => {
+      s.retryTimer = undefined;
+      if (s.pc?.connectionState !== "connected") void retryRoute(s);
+    }, delay);
   }
 
   function observeTrack(s: Session, track: MediaStreamTrack) {
@@ -273,6 +336,7 @@ export function useWebRtcCall({
       finish(s, "Private call relay unavailable", "ended");
       return;
     }
+    s.hasRelay = Boolean(currentRelay() || import.meta.env.VITE_TURN_URL);
     const pc = new RTCPeerConnection({
       iceServers: buildIceServers(),
       iceTransportPolicy: import.meta.env.VITE_CALL_RELAY_ONLY === "true" ? "relay" : "all",
@@ -291,16 +355,22 @@ export function useWebRtcCall({
       if (session.current !== s) return;
       if (pc.connectionState === "connected") {
         clearTimeout(s.deadline);
+        clearTimeout(s.retryTimer);
+        s.retryTimer = undefined;
+        s.retrying = false;
         change({
           phase: "active",
           startedAt: callRef.current.startedAt ?? Date.now(),
           statusText: "Connected",
           reconnecting: false,
         });
-      } else if (pc.connectionState === "disconnected") {
+      } else if (pc.connectionState === "disconnected" || pc.connectionState === "failed") {
         change({ reconnecting: true, statusText: "Reconnecting…" });
-        timeout(s, 14000, "Connection lost");
-      } else if (pc.connectionState === "failed" || pc.connectionState === "closed") {
+        if (!s.retrying) {
+          timeout(s, 22000, routeError(s));
+          scheduleRetry(s, pc.connectionState === "failed" ? 0 : 2500);
+        }
+      } else if (pc.connectionState === "closed") {
         finish(s, "Connection lost", "ended");
       }
     };
@@ -340,6 +410,7 @@ export function useWebRtcCall({
     if (session.current !== s) return;
     const base = { callId: s.id, targetUserId: s.peer, sdp: description };
     if (s.offer) {
+      timeout(s, 30000, routeError(s));
       socket.emit("call_answer", base);
     } else {
       socket.emit("call_offer", {
@@ -524,17 +595,24 @@ export function useWebRtcCall({
       if (!s?.pc || s.id !== p.callId || s.peer !== p.fromUserId || callRef.current.phase !== "outgoing")
         return;
       change({ phase: "connecting", statusText: "Connecting…" });
-      timeout(s, 25000, "Could not connect");
+      timeout(s, 25000, routeError(s));
       try {
         await receiveDescription(s, p.sdp);
+        if (session.current === s) scheduleRetry(s, 6500);
       } catch {
         finish(s, "Connection failed", "ended");
       }
     };
+    const onRestart: ServerToClientEvents["call_restart"] = (p) => {
+      const s = session.current;
+      if (!s || s.id !== p.callId || s.peer !== p.fromUserId) return;
+      if (p.sdp.type !== (s.offer ? "offer" : "answer")) return;
+      void retryRoute(s, p.sdp);
+    };
     const onIce: ServerToClientEvents["call_ice"] = (p) => {
       const s = session.current;
       if (!s || s.id !== p.callId || s.peer !== p.fromUserId) return;
-      if (s.pc?.remoteDescription) void s.pc.addIceCandidate(p.candidate).catch(() => {});
+      if (!s.applyingRemote && s.pc?.remoteDescription) void s.pc.addIceCandidate(p.candidate).catch(() => {});
       else if (s.ice.length < 96) s.ice.push(p.candidate);
     };
     const onEnd: ServerToClientEvents["call_end"] = (p) => {
@@ -572,6 +650,7 @@ export function useWebRtcCall({
     };
     socket.on("call_offer", onOffer);
     socket.on("call_answer", onAnswer);
+    socket.on("call_restart", onRestart);
     socket.on("call_ice", onIce);
     socket.on("call_end", onEnd);
     socket.on("call_unavailable", unavailable);
@@ -581,6 +660,7 @@ export function useWebRtcCall({
     return () => {
       socket.off("call_offer", onOffer);
       socket.off("call_answer", onAnswer);
+      socket.off("call_restart", onRestart);
       socket.off("call_ice", onIce);
       socket.off("call_end", onEnd);
       socket.off("call_unavailable", unavailable);

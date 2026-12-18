@@ -109,6 +109,11 @@ export interface ServerToClientEvents {
     mediaType: CallMediaType;
     sdp: CallSdpPayload;
   }) => void;
+  call_restart: (payload: {
+    callId: string;
+    fromUserId: string;
+    sdp: CallSdpPayload;
+  }) => void;
   call_answer: (payload: {
     callId: string;
     fromUserId: string;
@@ -142,6 +147,11 @@ export interface ClientToServerEvents {
     callerName: string;
     callerAvatarBlobId?: string | null;
     mediaType: CallMediaType;
+    sdp: CallSdpPayload;
+  }) => void;
+  call_restart: (payload: {
+    callId: string;
+    targetUserId: string;
     sdp: CallSdpPayload;
   }) => void;
   call_answer: (payload: {

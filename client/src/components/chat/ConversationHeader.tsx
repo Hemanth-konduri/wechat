@@ -149,40 +149,6 @@ export function ConversationHeader({
         <div className="flex shrink-0 items-center gap-0.5 sm:gap-1">
           <button
             type="button"
-            onClick={async () => {
-              if (!onStartCall) {
-                setCallNotice("Video calls are unavailable right now.");
-                return;
-              }
-              const err = await onStartCall("video");
-              if (err) setCallNotice(err);
-            }}
-            aria-label="Video call"
-            title="Video call"
-            className="flex h-9 w-9 items-center justify-center rounded-full text-[#526B67] transition duration-150 hover:bg-[#F2F6F3] hover:text-[#1A655C]"
-          >
-            <Video className="h-[19px] w-[19px]" strokeWidth={1.85} />
-          </button>
-
-          <button
-            type="button"
-            onClick={async () => {
-              if (!onStartCall) {
-                setCallNotice("Audio calls are unavailable right now.");
-                return;
-              }
-              const err = await onStartCall("audio");
-              if (err) setCallNotice(err);
-            }}
-            aria-label="Audio call"
-            title="Audio call"
-            className="flex h-9 w-9 items-center justify-center rounded-full text-[#526B67] transition duration-150 hover:bg-[#F2F6F3] hover:text-[#1A655C]"
-          >
-            <Phone className="h-[18px] w-[18px]" strokeWidth={1.85} />
-          </button>
-
-          <button
-            type="button"
             onClick={() => {
               setShowSearchBar((prev) => {
                 if (prev) onSearchQueryChange("");
@@ -214,8 +180,24 @@ export function ConversationHeader({
             {showMoreMenu && (
               <div
                 role="menu"
-                className="menu-pop absolute right-0 top-11 z-40 w-52 rounded-2xl border border-[#EEEEF2] bg-white p-1.5 shadow-[0_12px_30px_rgba(17,17,24,0.1)]"
+                className="menu-pop absolute right-0 top-11 z-40 w-52 max-h-[70dvh] overflow-y-auto rounded-2xl border border-[#EEEEF2] bg-white p-1.5 shadow-[0_12px_30px_rgba(17,17,24,0.1)]"
               >
+                {conversation.type === "direct" && onStartCall && (["audio", "video"] as const).map(kind => (
+                  <button
+                    key={kind}
+                    type="button"
+                    role="menuitem"
+                    className="flex w-full items-center gap-2 rounded-xl px-3 py-2.5 text-sm font-semibold text-[#254b44] hover:bg-[#eff6f1]"
+                    onClick={async () => {
+                      setShowMoreMenu(false);
+                      const error = await onStartCall(kind);
+                      if (error) setCallNotice(error);
+                    }}
+                  >
+                    {kind === "audio" ? <Phone size={16} /> : <Video size={16} />}
+                    {kind === "audio" ? "Audio call" : "Video call"}
+                  </button>
+                ))}
                 <button type="button" className="flex w-full items-center gap-2 rounded-xl px-3 py-2 text-sm font-semibold text-[#254b44] hover:bg-[#eff6f1]"
                   onClick={()=>{setShowMoreMenu(false);themes.open(true);}}><Palette size={16}/>Change theme</button>
                 <button

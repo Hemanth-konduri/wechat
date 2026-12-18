@@ -19,6 +19,17 @@ The server allows the bundled Android and iOS origins in addition to CLIENT_URL.
 
 Calls require both apps to be connected. Closed-app ringing would need push notifications and native call integration. For networks that block direct WebRTC, configure TURN_URLS (comma-separated turn or turns URLs) and TURN_SHARED_SECRET on the server with a matching coturn REST configuration. Authenticated sockets receive temporary credentials. The signing secret must stay on the server. VITE_CALL_RELAY_ONLY=true forces relay-only routing and prevents calls if the relay is unavailable. The older VITE_TURN_URL, VITE_TURN_USERNAME and VITE_TURN_CREDENTIAL fallback is visible to clients and should only contain limited test credentials.
 
+## Calls that ring but never connect
+
+Both clients and the server must support call_restart. After 6.5 seconds without a media connection the caller requests a fresh ICE exchange with the answering device. The retry bundles gathered addresses with the offer and answer to tolerate dropped candidate events. A retry cannot bypass networks that prohibit direct communication.
+
+For production, provide a reachable TURN service. For example, replace relay.example.com with the actual coturn host and configure the following on the backend only.
+
+    TURN_URLS=turn:relay.example.com:3478?transport=udp,turn:relay.example.com:3478?transport=tcp,turns:relay.example.com:443?transport=tcp
+    TURN_SHARED_SECRET=<same secret as coturn static-auth-secret>
+
+Use only listeners actually configured on that host. The TLS listener needs a matching certificate. Check the relay's public address and firewall rules for its allocated media ports. Restart the backend and reconnect both devices. To verify the relay, build a test client with VITE_CALL_RELAY_ONLY=true on both ends. Call between mobile data and Wi-Fi and confirm two-way media and a selected relay candidate in browser WebRTC diagnostics. Never share complete candidate logs, SDP or credentials. Return to the intended routing policy after testing.
+
 ## Checks
 
 From the repository root run `npm --prefix server run build` then `node --test server/test/login-origin.cjs server/test/mobile-calls.cjs` with both dependency trees installed. The socket test uses local clients and stubbed account and database services.

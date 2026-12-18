@@ -144,6 +144,8 @@ export function registerChatHandlers(io: TypedSocketServer) {
     answered?: string;
     early: CallIceCandidatePayload[];
     candidates: number;
+    restarts?: number;
+    restarting?: boolean;
     timer: NodeJS.Timeout;
   };
   const calls = new Map<string, Call>();
@@ -376,6 +378,29 @@ export function registerChatHandlers(io: TypedSocketServer) {
       call.ringing = new Set([socket.id]);
       io.to(call.source).emit("call_answer", {
         callId: call.id, fromUserId: userId, sdp: {type:"answer",sdp:payload.sdp.sdp},
+      });
+    });
+
+    // Only the original caller may start a new ICE generation, and only
+    // the device that picked up may answer it. Never ring sibling devices again.
+    socket.on("call_restart", (payload) => {
+      const call = calls.get(payload?.callId);
+      if (!call?.answered || !sdp.safeParse(payload.sdp?.sdp).success) return;
+      const offer = socket.id === call.source;
+      if (offer) {
+        if (payload.targetUserId !== call.recipient || payload.sdp.type !== "offer" ||
+            call.restarting || (call.restarts ?? 0) >= 3) return;
+        call.restarts = (call.restarts ?? 0) + 1;
+        call.restarting = true;
+        call.candidates = 0;
+      } else {
+        if (socket.id !== call.answered || payload.targetUserId !== call.caller ||
+            payload.sdp.type !== "answer" || !call.restarting) return;
+        call.restarting = false;
+      }
+      io.to(offer ? call.answered : call.source).emit("call_restart", {
+        callId: call.id, fromUserId: userId,
+        sdp: {type: offer ? "offer" : "answer", sdp: payload.sdp.sdp},
       });
     });
 
