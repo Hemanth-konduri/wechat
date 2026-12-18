@@ -1,36 +1,118 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
+import { createPortal } from "react-dom";
 import {
+  ArrowDownRight,
+  ArrowUpRight,
+  Maximize,
+  Minimize,
+  CameraOff,
+  FlipHorizontal2,
+  LockKeyhole,
   Mic,
   MicOff,
   Phone,
   PhoneOff,
-  RefreshCw,
+  Shield,
+  Signal,
+  Smile,
   Video,
   VideoOff,
+  Volume2,
+  VolumeX,
 } from "lucide-react";
-import type { CallSessionState } from "../../hooks/useWebRtcCall";
+import { reactions, type CallSessionState } from "../../hooks/useWebRtcCall";
+import { blockUser } from "../../lib/api";
 import { UserAvatar } from "./UserAvatar";
+import "./calls.css";
 
 interface CallOverlayProps {
   call: CallSessionState;
   localStream: MediaStream | null;
   remoteStream: MediaStream | null;
   elapsedSeconds: number;
-  onAccept: () => void;
+  onAccept: (audioOnly?: boolean) => void;
   onDecline: () => void;
   onEnd: () => void;
   onToggleMute: () => void;
   onToggleCamera: () => void;
   onFlipCamera: () => void;
+  onReaction: (reaction: string) => void;
+  onReport: () => void;
 }
 
-function formatDuration(totalSec: number): string {
-  const mins = Math.floor(totalSec / 60);
-  const secs = totalSec % 60;
-  return `${String(mins).padStart(2, "0")}:${String(secs).padStart(2, "0")}`;
+function time(seconds: number) {
+  return [Math.floor(seconds / 60), seconds % 60].map((n) => String(n).padStart(2, "0")).join(":");
 }
 
-export function CallOverlay({
+function useRinging(incoming: boolean, outgoing: boolean) {
+  useEffect(() => {
+    if ((!incoming && !outgoing) || !window.AudioContext) return;
+    const ctx = new AudioContext();
+    const ring = () => {
+      if (ctx.state !== "running") return;
+      const notes = incoming ? [523, 659, 784, 659] : [392, 494];
+      notes.forEach((hz, i) => {
+        const t = ctx.currentTime + i * 0.17;
+        const wave = ctx.createOscillator(),
+          volume = ctx.createGain();
+        wave.frequency.value = hz;
+        volume.gain.setValueAtTime(0, t);
+        volume.gain.linearRampToValueAtTime(0.054, t + 0.025);
+        volume.gain.exponentialRampToValueAtTime(0.0001, t + 0.38);
+        wave.connect(volume).connect(ctx.destination);
+        wave.start(t);
+        wave.stop(t + 0.4);
+      });
+    };
+    void ctx
+      .resume()
+      .then(ring)
+      .catch(() => {});
+    const timer = window.setInterval(ring, incoming ? 2900 : 3700);
+    return () => {
+      clearInterval(timer);
+      void ctx.close().catch(() => {});
+    };
+  }, [incoming, outgoing]);
+}
+
+function Control({
+  label,
+  action,
+  icon,
+  mode = "",
+  pressed,
+  disabled,
+}: {
+  label: string;
+  action: () => void;
+  icon: ReactNode;
+  mode?: string;
+  pressed?: boolean;
+  disabled?: boolean;
+}) {
+  return (
+    <button
+      aria-label={label}
+      title={label}
+      aria-pressed={pressed}
+      disabled={disabled}
+      onClick={action}
+      type="button"
+      className={"call-action " + mode}
+    >
+      <span>{icon}</span>
+      {label}
+    </button>
+  );
+}
+
+export function CallOverlay(props: CallOverlayProps) {
+  if (props.call.phase === "idle") return null;
+  return createPortal(<CallRoom key={props.call.callId} {...props} />, document.body);
+}
+
+function CallRoom({
   call,
   localStream,
   remoteStream,
@@ -41,199 +123,354 @@ export function CallOverlay({
   onToggleMute,
   onToggleCamera,
   onFlipCamera,
+  onReaction,
+  onReport,
 }: CallOverlayProps) {
+  const audio = useRef<HTMLAudioElement>(null),
+    local = useRef<HTMLVideoElement>(null),
+    remote = useRef<HTMLVideoElement>(null);
+  const dialog = useRef<HTMLDialogElement>(null);
   const [needsPlay, setNeedsPlay] = useState(false);
-  const localVideoRef = useRef<HTMLVideoElement | null>(null);
-  const remoteVideoRef = useRef<HTMLVideoElement | null>(null);
-  const remoteAudioRef = useRef<HTMLAudioElement | null>(null);
+  const [fill, setFill] = useState(false);
+  const [quiet, setQuiet] = useState(false);
+  const [mini, setMini] = useState(false);
+  const [panel, setPanel] = useState<"safety" | "emoji" | null>(null);
+  const [corner, setCorner] = useState({ right: true, bottom: false });
+  const [silent, setSilent] = useState(false);
+  const incoming = call.phase === "incoming",
+    active = call.phase === "active",
+    ended = call.phase === "ended";
+  const video = call.mediaType === "video";
+  const seeingVideo = video && active && !call.peerCameraOff && !!remoteStream?.getVideoTracks().length;
+  const preview = video && !call.isCameraOff && !!localStream?.getVideoTracks().length;
+  const status = call.reconnecting ? "Reconnecting…" : active ? time(elapsedSeconds) : call.statusText;
+  const sound = remoteStream?.getAudioTracks()[0];
+  useRinging(incoming && !silent, call.phase === "outgoing" && !!localStream);
 
   useEffect(() => {
-    if (localVideoRef.current) {
-      localVideoRef.current.srcObject = localStream;
-    }
-  }, [localStream, call.phase]);
-
-  useEffect(() => {
+    const el = audio.current!;
+    if (!sound) return;
+    el.srcObject = new MediaStream([sound]);
     let cancelled = false;
-    const media = remoteVideoRef.current ?? remoteAudioRef.current;
-    setNeedsPlay(false);
-    if (media) {
-      media.srcObject = remoteStream;
-      if (remoteStream) void media.play().catch(() => {
+    void el
+      .play()
+      .then(() => {
+        if (!cancelled) setNeedsPlay(false);
+      })
+      .catch(() => {
         if (!cancelled) setNeedsPlay(true);
       });
+    return () => {
+      cancelled = true;
+      el.srcObject = null;
+    };
+  }, [sound]);
+
+  useEffect(() => {
+    const el = remote.current;
+    if (!el) return;
+    el.srcObject = remoteStream;
+    return () => {
+      el.srcObject = null;
+    };
+  }, [remoteStream, seeingVideo, mini]);
+  useEffect(() => {
+    const el = local.current;
+    if (!el) return;
+    el.srcObject = localStream;
+    return () => {
+      el.srcObject = null;
+    };
+  }, [localStream, preview, mini]);
+  useEffect(() => {
+    const el = dialog.current!;
+    if (!mini && !el.open) {
+      el.showModal();
+      el.focus();
     }
-    return () => { cancelled = true; };
-  }, [remoteStream, call.phase]);
+    if (mini && el.open) el.close();
+    return () => {
+      if (el.open) el.close();
+    };
+  }, [mini]);
+  useEffect(() => {
+    if (ended || !active) setPanel(null);
+  }, [active, ended]);
 
-  if (call.phase === "idle") return null;
-
-  const isVideo = call.mediaType === "video";
-  const subtitle =
-    call.phase === "active" ? formatDuration(elapsedSeconds) : call.statusText;
+  function safety() {
+    setPanel((p) => (p === "safety" ? null : "safety"));
+  }
+  function minimize() {
+    if (active) {
+      setPanel(null);
+      setMini(true);
+    }
+  }
+  async function block() {
+    if (!window.confirm("End this call and block this person on Breev?")) return;
+    onEnd();
+    try {
+      await blockUser(call.peerId);
+    } catch {
+      window.alert("Call ended. Blocking failed. Try again from Contacts.");
+    }
+  }
 
   return (
-    <div
-      role="dialog"
-      aria-modal="true"
-      aria-label={`${isVideo ? "Video" : "Audio"} call with ${call.peerName}`}
-      className="fixed inset-0 z-50 flex flex-col justify-between bg-[#112421] text-white"
-    >
-      {needsPlay && (
-        <button type="button" className="absolute left-1/2 top-1/2 z-20 -translate-x-1/2 rounded-full bg-white px-5 py-3 text-[#226f65]"
-          onClick={() => {
-            const media = remoteVideoRef.current ?? remoteAudioRef.current;
-            void media?.play().then(() => setNeedsPlay(false)).catch(() => setNeedsPlay(true));
-          }}>Tap to hear the call</button>
+    <>
+      <audio ref={audio} autoPlay playsInline muted={quiet} />
+      {mini && (
+        <aside className="call-mini">
+          <button onClick={() => setMini(false)} aria-label="Return to call">
+            <ArrowUpRight size={19} />
+            <b>{call.peerName}</b> {status}
+          </button>
+          {!ended && (
+            <>
+              <button
+                aria-label={call.isMuted ? "Unmute microphone" : "Mute microphone"}
+                onClick={onToggleMute}
+              >
+                {call.isMuted ? <MicOff /> : <Mic />}
+              </button>
+              {preview && (
+                <button aria-label="Stop camera" onClick={onToggleCamera}>
+                  <Video />
+                </button>
+              )}
+              <button aria-label="End call" className="call-end" onClick={onEnd}>
+                <PhoneOff />
+              </button>
+            </>
+          )}
+        </aside>
       )}
-      {/* Hidden audio element for audio-only calls */}
-      {!isVideo && <audio ref={remoteAudioRef} autoPlay playsInline />}
-
-      {/* Remote video background when in active video call */}
-      {isVideo && remoteStream && (
-        <video
-          ref={remoteVideoRef}
-          autoPlay
-          playsInline
-          className="absolute inset-0 h-full w-full object-cover"
-        />
-      )}
-
-      {/* Subtle gradient overlay */}
-      <div className="pointer-events-none absolute inset-0 bg-gradient-to-b from-black/45 via-transparent to-black/65" />
-
-      {/* Top info bar */}
-      <header className="relative z-10 flex items-center justify-between px-6 pt-6 sm:px-8">
-        <div>
-          <p className="text-xs font-semibold uppercase tracking-wider text-emerald-200/80">
-            {isVideo ? "Video call" : "Voice call"}
-          </p>
-          <h2 className="mt-0.5 text-xl font-bold">{call.peerName}</h2>
-          <p className="mt-0.5 text-sm text-white/80">{subtitle}</p>
-        </div>
-
-        {/* Floating local preview for video */}
-        {isVideo && localStream && !call.isCameraOff && (
-          <video
-            ref={localVideoRef}
-            autoPlay
-            muted
-            playsInline
-            className="h-32 w-24 rounded-2xl border border-white/25 object-cover shadow-lg sm:h-40 sm:w-28"
-          />
-        )}
-      </header>
-
-      {/* Center avatar when audio call or video hasn't connected yet */}
-      {(!isVideo || call.phase !== "active") && (
-        <div className="relative z-10 flex flex-col items-center justify-center px-6 text-center">
-          <div
-            className={`rounded-full p-2 ${
-              call.phase === "outgoing" || call.phase === "incoming"
-                ? "animate-pulse bg-emerald-400/20"
-                : "bg-white/10"
-            }`}
-          >
-            <UserAvatar
-              seed={call.peerId}
-              name={call.peerName}
-              avatarBlobId={call.peerAvatarBlobId}
-              avatarUrl={call.peerAvatarUrl}
-              size="xl"
+      <dialog
+        tabIndex={-1}
+        ref={dialog}
+        className="call-room"
+        aria-label={(video ? "Video" : "Voice") + " call with " + call.peerName}
+        onCancel={(e) => {
+          e.preventDefault();
+          if (panel) setPanel(null);
+          else if (incoming) onDecline();
+          else minimize();
+        }}
+      >
+        <div className="call-stage">
+          {!mini && seeingVideo && (
+            <video
+              ref={remote}
+              muted
+              autoPlay
+              playsInline
+              className="call-remote"
+              style={{ objectFit: fill ? "cover" : "contain" }}
             />
-          </div>
-          <p className="mt-4 text-lg font-semibold">{call.peerName}</p>
-          <p className="mt-1 text-sm text-white/75">{subtitle}</p>
-        </div>
-      )}
-
-      {/* Bottom controls */}
-      <footer className="relative z-10 flex items-center justify-center gap-4 pb-10 pt-4">
-        {call.phase === "incoming" ? (
-          <>
-            <button
-              type="button"
-              onClick={onDecline}
-              aria-label="Decline call"
-              className="flex h-14 w-14 items-center justify-center rounded-full bg-rose-600 text-white shadow-lg transition hover:bg-rose-500"
-            >
-              <PhoneOff className="h-6 w-6" />
-            </button>
-            <button
-              type="button"
-              onClick={onAccept}
-              aria-label="Accept call"
-              className="flex h-14 w-14 items-center justify-center rounded-full bg-emerald-600 text-white shadow-lg transition hover:bg-emerald-500"
-            >
-              {isVideo ? (
-                <Video className="h-6 w-6" />
-              ) : (
-                <Phone className="h-6 w-6" />
-              )}
-            </button>
-          </>
-        ) : call.phase === "ended" ? null : (
-          <>
-            <button
-              type="button"
-              onClick={onToggleMute}
-              aria-label={call.isMuted ? "Unmute microphone" : "Mute microphone"}
-              className={`flex h-12 w-12 items-center justify-center rounded-full transition ${
-                call.isMuted
-                  ? "bg-white text-[#112421]"
-                  : "bg-white/15 text-white hover:bg-white/25"
-              }`}
-            >
-              {call.isMuted ? (
-                <MicOff className="h-5 w-5" />
-              ) : (
-                <Mic className="h-5 w-5" />
-              )}
-            </button>
-
-            {isVideo && (
+          )}
+          <div className="call-shade" />
+          <header className="call-top">
+            {active && (
+              <button title="Minimize" aria-label="Minimize call" onClick={minimize}>
+                <ArrowDownRight />
+              </button>
+            )}
+            <div className="call-title">
+              <strong>{active ? call.peerName : video ? "Video call" : "Voice call"}</strong>
+              <span>{active ? status : "Breev"}</span>
+            </div>
+            {active && (
+              <span className="call-quality" data-quality={call.quality}>
+                <Signal size={16} />
+                {call.quality}
+              </span>
+            )}
+            {seeingVideo && (
+              <button aria-label={fill ? "Fit video" : "Fill screen"} onClick={() => setFill(!fill)}>
+                {fill ? <Minimize size={20} /> : <Maximize size={20} />}
+              </button>
+            )}
+            {incoming && (
+              <button
+                onClick={() => setSilent(!silent)}
+                aria-label={silent ? "Enable ringtone" : "Silence ringtone"}
+              >
+                {silent ? <VolumeX /> : <Volume2 />}
+              </button>
+            )}
+            {!ended && (
+              <button aria-label="Call safety" title="Call safety" onClick={safety}>
+                <Shield size={21} />
+              </button>
+            )}
+          </header>
+          <main className="call-center">
+            {!seeingVideo && (
               <>
-                <button
-                  type="button"
-                  onClick={onToggleCamera}
-                  aria-label={
-                    call.isCameraOff ? "Turn camera on" : "Turn camera off"
-                  }
-                  className={`flex h-12 w-12 items-center justify-center rounded-full transition ${
-                    call.isCameraOff
-                      ? "bg-white text-[#112421]"
-                      : "bg-white/15 text-white hover:bg-white/25"
-                  }`}
+                <div
+                  className="call-portrait"
+                  data-wave={incoming || call.phase === "outgoing" || (call.speaking && !call.peerMuted)}
                 >
-                  {call.isCameraOff ? (
-                    <VideoOff className="h-5 w-5" />
-                  ) : (
-                    <Video className="h-5 w-5" />
-                  )}
-                </button>
-
-                <button
-                  type="button"
-                  onClick={onFlipCamera}
-                  aria-label="Switch camera"
-                  className="flex h-12 w-12 items-center justify-center rounded-full bg-white/15 text-white transition hover:bg-white/25"
-                >
-                  <RefreshCw className="h-5 w-5" />
-                </button>
+                  <UserAvatar
+                    seed={call.peerId}
+                    name={call.peerName}
+                    avatarUrl={call.peerAvatarUrl}
+                    avatarBlobId={call.peerAvatarBlobId}
+                    size="xl"
+                  />
+                </div>
+                <h2>{call.peerName}</h2>
+                {call.peerUsername && <small>@{call.peerUsername}</small>}
+                <p role="status">{active && call.peerCameraOff && video ? "Camera off" : status}</p>
               </>
             )}
-
-            <button
-              type="button"
-              onClick={onEnd}
-              aria-label="End call"
-              className="flex h-14 w-14 items-center justify-center rounded-full bg-rose-600 text-white shadow-lg transition hover:bg-rose-500"
-            >
-              <PhoneOff className="h-6 w-6" />
-            </button>
-          </>
-        )}
-      </footer>
-    </div>
+            {call.reaction && (
+              <div className="call-reaction" key={call.reaction}>
+                {call.reaction}
+              </div>
+            )}
+            {!mini && preview && (
+              <video
+                muted
+                autoPlay
+                playsInline
+                ref={local}
+                aria-label="Your camera preview"
+                className="call-preview"
+                style={{
+                  [corner.right ? "right" : "left"]: "4%",
+                  [corner.bottom ? "bottom" : "top"]: "4%",
+                  transform: call.facingMode === "user" ? "scaleX(-1)" : "none",
+                }}
+                onPointerDown={(e) => e.currentTarget.setPointerCapture(e.pointerId)}
+                onPointerUp={(e) =>
+                  setCorner({ right: e.clientX > innerWidth / 2, bottom: e.clientY > innerHeight / 2 })
+                }
+              />
+            )}
+          </main>
+          <footer className="call-bottom">
+            {active && call.peerMuted && (
+              <p className="call-notice">
+                <MicOff size={14} /> {call.peerName} muted
+              </p>
+            )}
+            {active && call.notice && <p className="call-notice">{call.notice}</p>}
+            {needsPlay && sound && (
+              <button
+                className="call-notice"
+                onClick={() =>
+                  void audio.current
+                    ?.play()
+                    .then(() => setNeedsPlay(false))
+                    .catch(() => {})
+                }
+              >
+                Tap to hear the call
+              </button>
+            )}
+            {panel === "safety" && !ended && (
+              <section className="call-panel">
+                <strong>Call safety</strong>
+                <p>
+                  Only answer people you recognize. Never share passwords or verification codes. A direct
+                  call may reveal your network address to the other person.
+                </p>
+                <button onClick={block}>End and block</button>
+                <button
+                  onClick={() => {
+                    dialog.current?.close();
+                    onEnd();
+                    onReport();
+                  }}
+                >
+                  End and report
+                </button>
+                <button onClick={safety}>Close</button>
+              </section>
+            )}
+            {active && panel === "emoji" && (
+              <div className="call-panel call-emojis">
+                {reactions.map((r) => (
+                  <button
+                    key={r}
+                    onClick={() => {
+                      onReaction(r);
+                      setPanel(null);
+                    }}
+                  >
+                    {r}
+                  </button>
+                ))}
+              </div>
+            )}
+            {incoming ? (
+              <div className="call-dock incoming">
+                <Control label="Decline" action={onDecline} icon={<PhoneOff />} mode="call-end" />
+                {video && (
+                  <Control label="Camera off" action={() => onAccept(true)} icon={<CameraOff />} />
+                )}
+                <Control
+                  label="Answer"
+                  action={() => onAccept(false)}
+                  icon={video ? <Video /> : <Phone />}
+                  mode="call-accept"
+                />
+              </div>
+            ) : (
+              !ended && (
+                <div className="call-dock">
+                  <Control
+                    label={call.isMuted ? "Unmute" : "Mute"}
+                    action={onToggleMute}
+                    disabled={!localStream}
+                    pressed={call.isMuted}
+                    icon={call.isMuted ? <MicOff /> : <Mic />}
+                  />
+                  {video && (
+                    <Control
+                      label={call.isCameraOff ? "Video on" : "Video off"}
+                      action={onToggleCamera}
+                      disabled={!localStream || (call.cameraBusy && call.isCameraOff)}
+                      pressed={call.isCameraOff}
+                      icon={call.isCameraOff ? <VideoOff /> : <Video />}
+                    />
+                  )}
+                  <Control label="End" action={onEnd} icon={<PhoneOff />} mode="call-end" />
+                  {video ? (
+                    <Control
+                      label="Flip"
+                      action={onFlipCamera}
+                      disabled={!preview || call.cameraBusy}
+                      icon={<FlipHorizontal2 />}
+                    />
+                  ) : (
+                    <Control
+                      label={quiet ? "Sound on" : "Sound off"}
+                      action={() => setQuiet(!quiet)}
+                      pressed={quiet}
+                      icon={quiet ? <VolumeX /> : <Volume2 />}
+                    />
+                  )}
+                  {active && call.interactive && (
+                    <Control
+                      label="React"
+                      action={() => setPanel(panel === "emoji" ? null : "emoji")}
+                      icon={<Smile />}
+                    />
+                  )}
+                </div>
+              )
+            )}
+            {!ended && (
+              <div className="call-caption">
+                <LockKeyhole size={13} />
+                {active ? "Encrypted media" : incoming ? "Your mic and camera are off" : "Private call"}
+              </div>
+            )}
+          </footer>
+        </div>
+      </dialog>
+    </>
   );
 }

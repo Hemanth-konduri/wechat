@@ -1,7 +1,10 @@
+import { createHmac, randomUUID } from "node:crypto";
+import { z } from "zod";
 import type { CallIceCandidatePayload, CallEndReason } from "../types/chat";
 import { and, eq, inArray, isNull, or } from "drizzle-orm";
 import { db, withUserTx } from "../db";
 import {
+  users,
   blocks,
   contacts,
   conversationMembers,
@@ -11,7 +14,7 @@ import {
 } from "../db/schema";
 import { canViewSetting, getUserPrivacySettings } from "../services/privacy";
 import { verifyAccessToken } from "../utils/crypto";
-import { setSocketServer, type TypedSocketServer } from "./hub";
+import { onCallBlock, setSocketServer, type TypedSocketServer } from "./hub";
 import {
   isUserOnline,
   markSocketOffline,
@@ -117,6 +120,18 @@ async function flushPendingDeliveries(io: TypedSocketServer, userId: string) {
   }
 }
 
+const sdp = z.string().min(1).max(65536);
+const callIdSchema = z.string().min(1).max(80);
+const offerSchema = z.object({
+  callId: callIdSchema, conversationId: z.string().uuid(), targetUserId: z.string().uuid(),
+  mediaType: z.enum(["audio", "video"]),
+  sdp: z.object({type:z.literal("offer"),sdp}),
+});
+const iceSchema = z.object({
+  candidate:z.string().max(2048), sdpMid:z.string().max(64).nullish(),
+  sdpMLineIndex:z.number().int().min(0).max(32).nullish(), usernameFragment:z.string().max(256).nullish(),
+});
+
 export function registerChatHandlers(io: TypedSocketServer) {
   setSocketServer(io);
 
@@ -128,9 +143,16 @@ export function registerChatHandlers(io: TypedSocketServer) {
     ringing: Set<string>;
     answered?: string;
     early: CallIceCandidatePayload[];
+    candidates: number;
     timer: NodeJS.Timeout;
   };
   const calls = new Map<string, Call>();
+  const attempts = new Map<string, number>();
+  onCallBlock((a,b) => {
+    for (const call of calls.values()) {
+      if ((call.caller===a && call.recipient===b) || (call.recipient===a && call.caller===b)) finish(call,"");
+    }
+  });
   function remove(call: Call) {
     clearTimeout(call.timer);
     calls.delete(call.id);
@@ -171,6 +193,21 @@ export function registerChatHandlers(io: TypedSocketServer) {
   io.on("connection", (socket) => {
     const { userId, username } = socket.data;
     socket.join(`user:${userId}`);
+
+    const secret = process.env.TURN_SHARED_SECRET;
+    const urls = process.env.TURN_URLS?.split(",").map(v=>v.trim()).filter(v=>/^turns?:[^\s]+$/.test(v));
+    if (secret && urls?.length) {
+      const issue = () => {
+        const expires = Math.floor(Date.now()/1000) + 3600;
+        const username = expires + ":" + randomUUID();
+        const credential = createHmac("sha1", secret).update(username).digest("base64");
+        socket.emit("call_relay", {urls,username,credential,expires});
+      };
+      issue();
+      const renewal = setInterval(issue, 45*60*1000);
+      renewal.unref();
+      socket.once("disconnect", () => clearInterval(renewal));
+    }
 
     const becameOnline = markSocketOnline(userId, socket.id);
     if (becameOnline) {
@@ -216,28 +253,41 @@ export function registerChatHandlers(io: TypedSocketServer) {
       }
     });
 
-    socket.on("call_offer", async (payload) => {
-      if (!payload?.callId || !payload?.conversationId || !payload?.targetUserId) {
-        return;
-      }
+    socket.on("call_offer", async (input) => {
+      const parsed = offerSchema.safeParse(input);
+      if (!parsed.success) return;
+      const payload = parsed.data;
       const id = payload.callId;
       if (calls.has(id) || payload.targetUserId === userId) return;
-      if ([...calls.values()].some(call => call.source === socket.id)) return;
+      const count = attempts.get(userId) ?? 0;
+      if (count >= 6) {
+        socket.emit("call_unavailable", {callId:id, reason:"limited"});
+        return;
+      }
+      if (!count) setTimeout(() => attempts.delete(userId),60000).unref();
+      attempts.set(userId, count + 1);
+      if ([...calls.values()].some(call => call.caller === userId || call.recipient === userId)) {
+        socket.emit("call_unavailable", {callId:id, reason:"busy"});
+        return;
+      }
       // Reserve the call before awaiting membership so trickle ICE cannot overtake it.
       const call: Call = {
         id, caller: userId, source: socket.id, recipient: payload.targetUserId,
-        ringing: new Set(), early: [],
+        ringing: new Set(), early: [], candidates: 0,
         timer: setTimeout(() => finish(call, "", "missed"), 60000),
       };
       calls.set(id, call);
       try {
         const [members, blockRows] = await Promise.all([
           db
-            .select({ userId: conversationMembers.userId })
+            .select({ userId: conversationMembers.userId, name:users.displayName, handle:users.username })
             .from(conversationMembers)
+            .innerJoin(users,eq(users.id,conversationMembers.userId))
+            .innerJoin(conversations,eq(conversations.id,conversationMembers.conversationId))
             .where(
               and(
                 eq(conversationMembers.conversationId, payload.conversationId),
+                eq(users.isActive,true), eq(conversations.type,"direct"),
                 isNull(conversationMembers.leftAt)
               )
             ),
@@ -260,9 +310,9 @@ export function registerChatHandlers(io: TypedSocketServer) {
         ]);
 
         if (calls.get(id) !== call) return;
-        const callerInConv = members.some((m) => m.userId === userId);
+        const callerInConv = members.find((m) => m.userId === userId);
         const targetInConv = members.some((m) => m.userId === payload.targetUserId);
-        if (!callerInConv || !targetInConv) {
+        if (members.length !== 2 || !callerInConv || !targetInConv) {
           remove(call);
           socket.emit("call_unavailable", {
             callId: payload.callId,
@@ -276,6 +326,11 @@ export function registerChatHandlers(io: TypedSocketServer) {
             callId: payload.callId,
             reason: "blocked",
           });
+          return;
+        }
+        if ([...calls.values()].some(c => c !== call && (c.caller === call.recipient || (c.recipient === call.recipient && c.ringing.size)))) {
+          remove(call);
+          socket.emit("call_unavailable", {callId:id, reason:"busy"});
           return;
         }
         if (!isUserOnline(payload.targetUserId)) {
@@ -292,8 +347,8 @@ export function registerChatHandlers(io: TypedSocketServer) {
           callId: payload.callId,
           conversationId: payload.conversationId,
           fromUserId: userId,
-          callerName: payload.callerName,
-          callerAvatarBlobId: payload.callerAvatarBlobId,
+          callerName: callerInConv.name,
+          callerUsername: callerInConv.handle,
           mediaType: payload.mediaType,
           sdp: payload.sdp,
         });
@@ -308,7 +363,7 @@ export function registerChatHandlers(io: TypedSocketServer) {
     });
 
     socket.on("call_answer", (payload) => {
-      if (!payload?.callId || !payload?.targetUserId || !payload?.sdp) return;
+      if (!payload?.callId || !payload?.targetUserId || !payload?.sdp || payload.sdp.type !== "answer" || !sdp.safeParse(payload.sdp.sdp).success) return;
       const call = calls.get(payload.callId);
       if (!call || call.answered || !call.ringing.has(socket.id) || payload.targetUserId !== call.caller) return;
       clearTimeout(call.timer);
@@ -320,17 +375,20 @@ export function registerChatHandlers(io: TypedSocketServer) {
       }
       call.ringing = new Set([socket.id]);
       io.to(call.source).emit("call_answer", {
-        callId: call.id, fromUserId: userId, sdp: payload.sdp,
+        callId: call.id, fromUserId: userId, sdp: {type:"answer",sdp:payload.sdp.sdp},
       });
     });
 
     socket.on("call_ice", (payload) => {
       const call = calls.get(payload?.callId);
-      if (!call || !payload.candidate) return;
-      const event = { callId: call.id, fromUserId: userId, candidate: payload.candidate };
+      if (!call || (socket.id !== call.source && socket.id !== call.answered) || call.candidates >= 192) return;
+      const parsed = iceSchema.safeParse(payload.candidate);
+      if (!parsed.success) return;
+      call.candidates++;
+      const event = { callId: call.id, fromUserId: userId, candidate: parsed.data };
       if (call.source === socket.id && payload.targetUserId === call.recipient) {
         if (call.ringing.size) io.to([...call.ringing]).emit("call_ice", event);
-        else if (call.early.length < 64) call.early.push(payload.candidate);
+        else if (call.early.length < 64) call.early.push(parsed.data);
       } else if (socket.id === call.answered && payload.targetUserId === call.caller) {
         io.to(call.source).emit("call_ice", event);
       }
@@ -340,7 +398,8 @@ export function registerChatHandlers(io: TypedSocketServer) {
       const call = calls.get(payload?.callId);
       if (!call || (call.source !== socket.id && !call.ringing.has(socket.id))) return;
       if (payload.reason === "busy" && call.ringing.size > 1 && call.ringing.delete(socket.id)) return;
-      finish(call, socket.id, payload.reason);
+      const reason = z.enum(["busy","declined","missed","ended"]).safeParse(payload.reason);
+      finish(call, socket.id, reason.success ? reason.data : "ended");
     });
 
     socket.on("disconnect", async () => {

@@ -21,7 +21,7 @@ test("presence and call routing across a phone and laptop", {timeout: 10000}, as
     where(){
       if (fields.blockerId) return {limit:async () => []};
       if (fields.contactId) return [{contactId:"caller"}];
-      if (fields.userId) return new Promise(resolve => setTimeout(() => resolve([{userId:"caller"},{userId:"friend"}]), 40));
+      if (fields.userId) return new Promise(resolve => setTimeout(() => resolve([{userId:"caller",name:"Real",handle:"real"},{userId:"11111111-1111-4111-8111-111111111111"}]), 40));
       return [];
     }
   }));
@@ -47,16 +47,18 @@ test("presence and call routing across a phone and laptop", {timeout: 10000}, as
   }
   const caller = await device("caller");
   const online = once(caller,"presence_update");
-  const phone = await device("friend");
+  const phone = await device("11111111-1111-4111-8111-111111111111");
   assert.equal((await online)[0].isOnline,true);
-  const laptop = await device("friend");
+  const laptop = await device("11111111-1111-4111-8111-111111111111");
   const order = [];
   phone.onAny(name => order.push(name));
   const ice = once(phone, "call_ice");
-  const call = {callId:"first",targetUserId:"friend",conversationId:"direct"};
-  caller.emit("call_offer", {...call,mediaType:"audio",sdp:{type:"offer",sdp:"offer"}});
+  const call = {callId:"first",targetUserId:"11111111-1111-4111-8111-111111111111",conversationId:"22222222-2222-4222-8222-222222222222"};
+  const offer = once(phone,"call_offer");
+  caller.emit("call_offer", {...call,callerName:"Forged",mediaType:"audio",sdp:{type:"offer",sdp:"offer"}});
   caller.emit("call_ice", {...call,candidate:{candidate:"test"}});
   await ice;
+  assert.equal((await offer)[0].callerName,"Real");
   assert.deepEqual(order,["call_offer","call_ice"]);
   const stopped = once(laptop,"call_end");
   const answered = once(caller,"call_answer");
@@ -65,11 +67,11 @@ test("presence and call routing across a phone and laptop", {timeout: 10000}, as
   const gone = once(io.sockets.sockets.get(laptop.id),"disconnect");
   laptop.disconnect();
   await gone;
-  assert.equal(isUserOnline("friend"),true);
+  assert.equal(isUserOnline("11111111-1111-4111-8111-111111111111"),true);
   const ended = once(caller,"call_end");
   const offline = once(caller,"presence_update");
   phone.disconnect();
   await ended;
   assert.equal((await offline)[0].isOnline,false);
-  assert.equal(isUserOnline("friend"),false);
+  assert.equal(isUserOnline("11111111-1111-4111-8111-111111111111"),false);
 });

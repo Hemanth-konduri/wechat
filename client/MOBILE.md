@@ -17,7 +17,7 @@ Deploy the updated server and web client together. The native build defaults to 
 
 The server allows the bundled Android and iOS origins in addition to CLIENT_URL. Session refresh uses the native HTTP cookie jar in the apps. Presence and call routing are kept in one server process. Keep a single backend instance until a shared presence store and cross-instance signaling are implemented.
 
-Calls require both apps to be connected. Closed-app ringing would need push notifications and native call integration. For networks that block direct WebRTC, configure VITE_TURN_URL (comma-separated relay URLs), VITE_TURN_USERNAME and VITE_TURN_CREDENTIAL. Vite variables are visible to clients. Never bundle a relay signing secret. Use temporary or limited credentials.
+Calls require both apps to be connected. Closed-app ringing would need push notifications and native call integration. For networks that block direct WebRTC, configure TURN_URLS (comma-separated turn or turns URLs) and TURN_SHARED_SECRET on the server with a matching coturn REST configuration. Authenticated sockets receive temporary credentials. The signing secret must stay on the server. VITE_CALL_RELAY_ONLY=true forces relay-only routing and prevents calls if the relay is unavailable. The older VITE_TURN_URL, VITE_TURN_USERNAME and VITE_TURN_CREDENTIAL fallback is visible to clients and should only contain limited test credentials.
 
 ## Checks
 

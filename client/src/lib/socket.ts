@@ -21,3 +21,12 @@ export const socket: Socket<ServerToClientEvents, ClientToServerEvents> = io(
     transports: ["websocket", "polling"],
   }
 );
+
+let relay: Parameters<ServerToClientEvents["call_relay"]>[0] | undefined;
+socket.on("call_relay", config => { relay = config; });
+socket.on("disconnect", () => { relay = undefined; });
+export function currentRelay(): RTCIceServer | undefined {
+  if (!relay || relay.expires <= Date.now()/1000) return;
+  const { urls,username,credential } = relay;
+  return {urls,username,credential};
+}

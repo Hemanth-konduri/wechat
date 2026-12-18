@@ -56,6 +56,7 @@ export interface CallIceCandidatePayload {
 export type CallEndReason = "ended" | "declined" | "busy" | "missed";
 
 export interface ServerToClientEvents {
+  call_relay: (config: {urls:string[];username:string;credential:string;expires:number}) => void;
   letters_changed: (from?: string) => void;
   new_message: (message: EncryptedMessagePayload) => void;
   message_updated: (payload: {
@@ -102,6 +103,7 @@ export interface ServerToClientEvents {
     callId: string;
     conversationId: string;
     fromUserId: string;
+    callerUsername?: string;
     callerName: string;
     callerAvatarBlobId?: string | null;
     mediaType: CallMediaType;
@@ -124,7 +126,7 @@ export interface ServerToClientEvents {
   }) => void;
   call_unavailable: (payload: {
     callId: string;
-    reason: "offline" | "blocked" | "not_member";
+    reason: "offline" | "blocked" | "not_member" | "busy" | "limited";
   }) => void;
 }
 

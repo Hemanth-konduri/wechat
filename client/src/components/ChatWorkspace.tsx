@@ -2047,11 +2047,18 @@ export function ChatWorkspace({
       )}
 
       <CallOverlay
-        call={rtcCall.call}
+        call={{...rtcCall.call,
+          peerAvatarBlobId: conversations.find(c => c.peer?.id === rtcCall.call.peerId)?.peer?.avatarBlobId ?? rtcCall.call.peerAvatarBlobId,
+        }}
         localStream={rtcCall.localStream}
         remoteStream={rtcCall.remoteStream}
         elapsedSeconds={rtcCall.elapsedSeconds}
-        onAccept={() => void rtcCall.acceptCall()}
+        onAccept={(audioOnly) => void rtcCall.acceptCall(audioOnly)}
+        onReaction={rtcCall.react}
+        onReport={() => onOpenActivity({
+          reportedUserId: rtcCall.call.peerId,
+          reportedUsername: rtcCall.call.peerUsername ?? conversations.find(c => c.peer?.id === rtcCall.call.peerId)?.peer?.username,
+        })}
         onDecline={rtcCall.declineCall}
         onEnd={rtcCall.endCall}
         onToggleMute={rtcCall.toggleMute}

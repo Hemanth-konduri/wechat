@@ -1,3 +1,4 @@
+import { endBlockedCalls } from "../sockets/hub";
 import { Request, Response, Router } from "express";
 import { and, desc, eq, ilike, ne, or } from "drizzle-orm";
 import { z } from "zod";
@@ -532,6 +533,7 @@ contactsRouter.post("/:userId/block", async (req: Request, res: Response) => {
         meta: { blockedId: targetId },
       });
     });
+    endBlockedCalls(userId, targetId);
 
     res.status(200).json({ ok: true });
   } catch (err) {

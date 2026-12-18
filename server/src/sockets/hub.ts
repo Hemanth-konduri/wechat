@@ -22,3 +22,11 @@ export function setSocketServer(io: TypedSocketServer) {
 export function getSocketServer(): TypedSocketServer | null {
   return ioInstance;
 }
+
+let onBlock: ((a: string, b: string) => void) | undefined;
+export function onCallBlock(handler: (a: string, b: string) => void) {
+  onBlock = handler;
+}
+export function endBlockedCalls(a: string, b: string) {
+  onBlock?.(a,b);
+}
