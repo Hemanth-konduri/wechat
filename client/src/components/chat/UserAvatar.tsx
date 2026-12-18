@@ -5,6 +5,42 @@ import { getAvatarTone, getInitials } from "./chatTypes";
 const avatarBlobUrlCache = new Map<string, string>();
 const avatarPendingCache = new Map<string, Promise<string | null>>();
 
+function detectImageMimeType(buffer: ArrayBuffer): string {
+  const bytes = new Uint8Array(buffer.slice(0, 12));
+  if (bytes[0] === 0xff && bytes[1] === 0xd8 && bytes[2] === 0xff) {
+    return "image/jpeg";
+  }
+  if (
+    bytes[0] === 0x89 &&
+    bytes[1] === 0x50 &&
+    bytes[2] === 0x4e &&
+    bytes[3] === 0x47
+  ) {
+    return "image/png";
+  }
+  if (
+    bytes[0] === 0x47 &&
+    bytes[1] === 0x49 &&
+    bytes[2] === 0x46 &&
+    bytes[3] === 0x38
+  ) {
+    return "image/gif";
+  }
+  if (
+    bytes[0] === 0x52 &&
+    bytes[1] === 0x49 &&
+    bytes[2] === 0x46 &&
+    bytes[3] === 0x46 &&
+    bytes[8] === 0x57 &&
+    bytes[9] === 0x45 &&
+    bytes[10] === 0x42 &&
+    bytes[11] === 0x50
+  ) {
+    return "image/webp";
+  }
+  return "image/jpeg";
+}
+
 async function loadAvatarBlobUrl(blobId: string): Promise<string | null> {
   const cached = avatarBlobUrlCache.get(blobId);
   if (cached) return cached;
@@ -14,7 +50,8 @@ async function loadAvatarBlobUrl(blobId: string): Promise<string | null> {
 
   const promise = downloadEncryptedMedia(blobId)
     .then(({ buffer }) => {
-      const url = URL.createObjectURL(new Blob([buffer]));
+      const mimeType = detectImageMimeType(buffer);
+      const url = URL.createObjectURL(new Blob([buffer], { type: mimeType }));
       avatarBlobUrlCache.set(blobId, url);
       return url;
     })
@@ -65,8 +102,10 @@ export function UserAvatar({
   const [blobUrl, setBlobUrl] = useState<string | null>(() =>
     avatarBlobId ? (avatarBlobUrlCache.get(avatarBlobId) ?? null) : null
   );
+  const [imgFailed, setImgFailed] = useState(false);
 
   useEffect(() => {
+    setImgFailed(false);
     if (!avatarBlobId || avatarUrl) {
       setBlobUrl(null);
       return;
@@ -78,15 +117,27 @@ export function UserAvatar({
     }
     setBlobUrl(null);
     let active = true;
-    void loadAvatarBlobUrl(avatarBlobId).then((url) => {
-      if (active && url) setBlobUrl(url);
-    });
+    let retryTimer: number | null = null;
+
+    const fetchAvatar = (allowRetry: boolean) => {
+      void loadAvatarBlobUrl(avatarBlobId).then((url) => {
+        if (!active) return;
+        if (url) {
+          setBlobUrl(url);
+        } else if (allowRetry) {
+          retryTimer = window.setTimeout(() => fetchAvatar(false), 1500);
+        }
+      });
+    };
+
+    fetchAvatar(true);
     return () => {
       active = false;
+      if (retryTimer !== null) window.clearTimeout(retryTimer);
     };
   }, [avatarBlobId, avatarUrl]);
 
-  const resolvedSrc = avatarUrl || blobUrl;
+  const resolvedSrc = imgFailed ? null : avatarUrl || blobUrl;
   const ringClass =
     storyRing === "active"
       ? `ring-2 ring-[#1A655C] ring-offset-2 ${ringOffsetClass}`
@@ -102,6 +153,7 @@ export function UserAvatar({
         <img
           src={resolvedSrc}
           alt={name}
+          onError={() => setImgFailed(true)}
           className={`${SIZE_CLASSES[size]} ${ringClass} rounded-full object-cover select-none`}
         />
       ) : (

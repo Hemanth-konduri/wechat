@@ -36,7 +36,7 @@ import type {
   UserAnalyticsResponse,
 } from "../types/community";
 
-const API_BASE = import.meta.env.VITE_API_URL || "";
+const API_BASE = (import.meta.env.VITE_API_URL || "").trim().replace(/\/+$/, "");
 
 export class ApiError extends Error {
   status: number;

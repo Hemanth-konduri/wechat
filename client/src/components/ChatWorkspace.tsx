@@ -528,6 +528,7 @@ export function ChatWorkspace({
     if (isPreview) return;
 
     socket.auth = { token: accessToken };
+    setIsSocketConnected(socket.connected);
     if (!socket.connected) {
       socket.connect();
     }
@@ -535,6 +536,8 @@ export function ChatWorkspace({
     const onConnect = () => {
       setIsSocketConnected(true);
       setStoriesRefreshKey((key) => key + 1);
+      void loadConversations();
+      void loadContacts();
     };
     const onDisconnect = () => setIsSocketConnected(false);
 
