@@ -218,14 +218,18 @@ export function registerChatHandlers(io: TypedSocketServer) {
     const { userId, username } = socket.data;
     socket.join(`user:${userId}`);
 
-    const secret = process.env.TURN_SHARED_SECRET;
+    const secret = process.env.TURN_SHARED_SECRET?.trim();
+    const staticUser = process.env.TURN_USERNAME?.trim();
+    const staticCred = process.env.TURN_CREDENTIAL?.trim();
     const urls = process.env.TURN_URLS?.split(",").map(v=>v.trim()).filter(v=>/^turns?:[^\s]+$/.test(v));
-    if (secret && urls?.length) {
+    if (urls?.length && (secret || (staticUser && staticCred))) {
       const issue = () => {
         const expires = Math.floor(Date.now()/1000) + 3600;
-        const username = expires + ":" + randomUUID();
-        const credential = createHmac("sha1", secret).update(username).digest("base64");
-        socket.emit("call_relay", {urls,username,credential,expires});
+        const turnUser = secret ? expires + ":" + randomUUID() : staticUser!;
+        const credential = secret
+          ? createHmac("sha1", secret).update(turnUser).digest("base64")
+          : staticCred!;
+        socket.emit("call_relay", {urls,username:turnUser,credential,expires});
       };
       issue();
       const renewal = setInterval(issue, 45*60*1000);
