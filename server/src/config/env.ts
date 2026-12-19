@@ -37,6 +37,8 @@ export const env = {
     process.env.MEDIA_STORAGE_DIR || "./uploads"
   ),
   PRIVACY_EMAIL: process.env.PRIVACY_EMAIL || "kondurihemanth62@gmail.com",
+  BREVO_API_KEY: process.env.BREVO_API_KEY?.trim() || "",
+  BREVO_FROM: process.env.BREVO_FROM?.trim() || "",
   RESEND_API_KEY: process.env.RESEND_API_KEY?.trim() || "",
   RESEND_FROM: process.env.RESEND_FROM?.trim() || "",
   SMTP_HOST: process.env.SMTP_HOST || "smtp.gmail.com",

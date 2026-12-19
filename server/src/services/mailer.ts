@@ -131,10 +131,53 @@ export async function sendOtpEmail(params: {
   await deliver({ to: params.to, subject, text, html });
 }
 
+function parseSender(raw: string): { name: string; email: string } {
+  const match = raw.match(/^(.*?)<([^>]+)>$/);
+  if (match) {
+    return {
+      name: match[1].trim() || "Breev",
+      email: match[2].trim(),
+    };
+  }
+  return { name: "Breev", email: raw.trim() };
+}
+
 async function deliver(message: { to: string; subject: string; text: string; html?: string }) {
-  const useHttps = Boolean(env.RESEND_API_KEY);
+  const useBrevo = Boolean(env.BREVO_API_KEY);
+  const useResend = !useBrevo && Boolean(env.RESEND_API_KEY);
+  const provider = useBrevo ? "brevo" : useResend ? "resend" : "smtp";
   try {
-    if (useHttps) {
+    if (useBrevo) {
+      const fromRaw = env.BREVO_FROM || env.SMTP_USER;
+      if (!fromRaw) {
+        throw new EmailDeliveryError("Email delivery is not configured. Please contact support.", 503);
+      }
+      const sender = parseSender(fromRaw);
+      const response = await fetch("https://api.brevo.com/v3/smtp/email", {
+        method: "POST",
+        redirect: "error",
+        headers: {
+          "api-key": env.BREVO_API_KEY,
+          "Content-Type": "application/json",
+          accept: "application/json",
+        },
+        body: JSON.stringify({
+          sender,
+          to: [{ email: message.to }],
+          subject: message.subject,
+          textContent: message.text,
+          ...(message.html ? { htmlContent: message.html } : {}),
+        }),
+        signal: AbortSignal.timeout(12000),
+      });
+      if (!response.ok) {
+        console.error("Email provider rejected delivery", { provider: "brevo", status: response.status });
+        throw new EmailDeliveryError("Email delivery failed. Please try again later.");
+      }
+      return;
+    }
+
+    if (useResend) {
       if (!env.RESEND_FROM) {
         throw new EmailDeliveryError("Email delivery is not configured. Please contact support.", 503);
       }
@@ -164,7 +207,7 @@ async function deliver(message: { to: string; subject: string; text: string; htm
     if (err instanceof EmailDeliveryError) throw err;
     const { code, name, responseCode } = err as NodeJS.ErrnoException & { responseCode?: number };
     // Do not log message bodies, addresses, OTPs or credentials.
-    console.error("Email delivery failed", { provider: useHttps ? "resend" : "smtp", code, name, responseCode });
+    console.error("Email delivery failed", { provider, code, name, responseCode });
     if (code === "ETIMEDOUT" || name === "TimeoutError") {
       throw new EmailDeliveryError("The email service timed out. Please request a new code in a minute.", 504);
     }
